@@ -1,0 +1,105 @@
+# v* タグのプッシュ（または手動実行）を契機に、ポータブル版 ZIP・スキル ZIP をビルドして GitHub Releases へ公開するワークフロー
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "リリース対象のタグ名（空欄時は Cargo.toml の version から自動決定）"
+        required: false
+        default: ""
+
+# GitHub Releases へのアップロードおよび自動リリースノート生成に必要な権限
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build & Publish Portable Release (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v4
+
+      - name: Rust ツールチェーン (MSVC) をセットアップ
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: タグと Cargo.toml のバージョン整合性を検証
+        shell: pwsh
+        run: |
+          $cargoToml = Get-Content -Raw -Path Cargo.toml
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw "Cargo.toml から version を読み取れませんでした。"
+          }
+          $cargoVer = $Matches[1]
+
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ("${{ inputs.tag }}" -ne "") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "v$cargoVer"
+          }
+
+          $expectedTag = "v$cargoVer"
+          if ($tag -ne $expectedTag) {
+            throw "タグ名 ($tag) と Cargo.toml のバージョン ($expectedTag) が一致していません。"
+          }
+
+          Write-Output "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: リリースバイナリをビルド
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: ポータブル版 ZIP・スキル ZIP・SHA256SUMS を作成
+        shell: pwsh
+        run: |
+          $tag = $env:RELEASE_TAG
+          $exePath = "target\x86_64-pc-windows-msvc\release\iric-cli.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "ビルド成果物が見つかりません: $exePath"
+          }
+
+          New-Item -ItemType Directory -Force -Path "stage\portable\skills\iric-cli" | Out-Null
+          New-Item -ItemType Directory -Force -Path "stage\skill\iric-cli" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+
+          # ポータブル版一式をステージング
+          Copy-Item $exePath "stage\portable\iric-cli.exe"
+          Copy-Item "README.md" "stage\portable\README.md"
+          Copy-Item "LICENSE" "stage\portable\LICENSE"
+          Copy-Item "skills\iric-cli\SKILL.md" "stage\portable\skills\iric-cli\SKILL.md"
+
+          # スキル単体配布用をステージング
+          Copy-Item "skills\iric-cli\SKILL.md" "stage\skill\iric-cli\SKILL.md"
+
+          $portableZip = "dist\iric-cli-$tag-x86_64-pc-windows-msvc.zip"
+          $skillZip = "dist\iric-cli-skill-$tag.zip"
+          Compress-Archive -Path "stage\portable\*" -DestinationPath $portableZip -Force
+          Compress-Archive -Path "stage\skill\*" -DestinationPath $skillZip -Force
+
+          # SHA256SUMS.txt を生成（UTF-8 BOM なし）
+          $lines = Get-ChildItem -Path "dist\*.zip" | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          [System.IO.File]::WriteAllLines(
+            (Join-Path (Resolve-Path "dist").Path "SHA256SUMS.txt"),
+            $lines,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+      - name: GitHub Release を公開
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $assets = Get-ChildItem -Path "dist" -File | Sort-Object Name | ForEach-Object { $_.FullName }
+          gh release create $tag $assets --title "iric-cli $tag" --generate-notes

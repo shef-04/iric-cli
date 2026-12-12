@@ -19,13 +19,25 @@ GUI（`prepost-gui`）や Python / `uv` 環境に依存せず、`iriclib.dll` �
 
 ---
 
+## 導入（ポータブル版 ZIP）
+
+ビルド済みバイナリは [GitHub Releases](https://github.com/shef-04/iric-cli/releases) からポータブル版 ZIP をダウンロードして解凍するだけで利用できます（インストーラ・管理者権限・Python / `uv` 環境は不要です）。
+
+1. Releases から `iric-cli-vX.Y.Z-x86_64-pc-windows-msvc.zip`（本体＋`SKILL.md` 同梱）をダウンロードして任意のフォルダへ展開します。
+   * AI エージェント用スキルだけ導入したい場合は `iric-cli-skill-vX.Y.Z.zip` も単体で取得できます。
+   * 必要に応じて `SHA256SUMS.txt` でハッシュ値を確認してください（PowerShell: `Get-FileHash .\iric-cli-v0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256`）。
+2. 展開したフォルダに `PATH` を通すか、`.\iric-cli.exe doctor` をそのまま実行します。
+3. エージェント連携を使う場合は、同梱の `skills\iric-cli\SKILL.md` をご利用のエージェントのスキル配置先（例: `~/.agents/skills/iric-cli/SKILL.md` 等）へコピーします。
+
+---
+
 ## クイックスタート
 
 ### 前提条件
 * Windows 環境に **iRIC v4** がインストールされていること（既定探索パス: `%USERPROFILE%\iRIC_v4`、または環境変数 `IRIC_ROOT` / `--iric-root` オプションで指定）
 
-### ビルド方法（ソースからビルドする場合）
-Rust (`stable-x86_64-pc-windows-gnu` + MinGW-w64) 環境で以下を実行すると、`target\release\iric-cli.exe` が生成されます。
+### ソースからビルドする場合
+Rust 環境（`x86_64-pc-windows-msvc` または `x86_64-pc-windows-gnu` + MinGW-w64）で以下を実行すると、`target\release\iric-cli.exe` が生成されます。
 
 ```powershell
 cargo build --release
@@ -78,6 +90,9 @@ iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --python C:\path\to\python
 
 ```text
 iric-cli/
+├── .github/
+│   └── workflows/
+│       └── release.yml      # v* タグプッシュ時のポータブル版自動リリース
 ├── Cargo.toml               # Rust クレート定義 & リリース最適化設定
 ├── Cargo.lock
 ├── README.md
@@ -106,6 +121,15 @@ iric-cli/
 * [アーキテクチャ・iRIC v4 調査メモ](docs/architecture.md)
 * [ロードマップ・OSS コントリビューション計画](docs/roadmap.md)
 * [AI エージェント用スキル定義 (SKILL.md)](skills/iric-cli/SKILL.md)
+
+## リリース手順
+
+`Cargo.toml` の `version` と一致する `vX.Y.Z` タグをプッシュすると、GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）が自動実行され、ポータブル版 ZIP・スキル単体 ZIP・`SHA256SUMS.txt` を GitHub Releases へ公開します。
+
+```powershell
+git tag -a v0.1.0 -m "Release v0.1.0"
+git push origin v0.1.0
+```
 
 ## ライセンス
 

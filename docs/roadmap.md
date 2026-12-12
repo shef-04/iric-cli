@@ -12,6 +12,7 @@
 - [x] 全サブコマンド実装 (`doctor`, `solvers`, `inspect`, `init-case`, `cond-get`, `cond-set`, `run`, `estimate`, `result`)
 - [x] Python ソルバー実行時のインタープリタ自動検出・`--python` / `IRIC_PYTHON` 指定対応
 - [x] `Nays2DH`（ネイティブ）および `NaysMini`（Python）の E2E 実機検証完了
+- [x] GitHub Actions による `v0.1.0` ポータブル版 ZIP・スキル ZIP 自動リリースワークフロー構築
 
 ### Phase 2: 本家 `i-RIC/iriclib_v4` へのバグ修正・wheel 化・ドキュメント貢献検討
 - [ ] `iriclib_solution.cpp` の `cg_iRIC_Read_Sol_*` における `biterData()` ヌルポインタチェック漏れ修正（`IRIC_MODE_READ` で解が無い CGNS を読むとアクセス違反が起きるバグを調査中に確認）
