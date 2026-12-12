@@ -20,6 +20,14 @@ from iric_cli.bridge import (
     load_iric,
     resolve_iric_root,
 )
+from iric_cli.case_ops import (
+    create_sample_case,
+    parse_key_value_pairs,
+    parse_solver_definition,
+    read_conditions,
+    summarize_results,
+    update_conditions,
+)
 
 
 def _safe_iric_call(func: Callable[..., Any], *args: Any) -> Any | None:
@@ -170,13 +178,28 @@ def _handle_run(args: argparse.Namespace) -> int:
     if solver["kind"] == "python":
         python_bin = args.python or sys.executable
         # Python 3.8以降のWindowsではPATHではなくadd_dll_directory()が必要なため、
-        # 既存ソルバーを無改造で動かせるよう起動前にDLLディレクトリを登録する
-        bootstrap = (
-            "import os, runpy, sys; "
-            "dll_dirs = sys.argv[1].split(os.pathsep) if sys.argv[1] else []; "
-            "_handles = [os.add_dll_directory(d) for d in dll_dirs if hasattr(os, 'add_dll_directory') and os.path.isdir(d)]; "
-            "sys.argv = [sys.argv[2], sys.argv[3]]; "
-            "runpy.run_path(sys.argv[0], run_name='__main__')"
+        # 起動前にDLLディレクトリとソルバー配置ディレクトリを登録する。
+        # また終了時に未クローズの write_fid が残っていれば安全に Close してフラッシュする。
+        bootstrap = "\n".join(
+            [
+                "import os, runpy, sys",
+                "dll_dirs = sys.argv[1].split(os.pathsep) if sys.argv[1] else []",
+                "_handles = [os.add_dll_directory(d) for d in dll_dirs if hasattr(os, 'add_dll_directory') and os.path.isdir(d)]",
+                "script_path = sys.argv[2]",
+                "sys.path.insert(0, os.path.dirname(script_path))",
+                "sys.argv = [script_path, sys.argv[3]]",
+                "try:",
+                "    runpy.run_path(script_path, run_name='__main__')",
+                "finally:",
+                "    common_mod = sys.modules.get('common')",
+                "    iric_mod = sys.modules.get('iric')",
+                "    fid = getattr(common_mod, 'write_fid', None) if common_mod else None",
+                "    if iric_mod is not None and isinstance(fid, int) and fid > 0:",
+                "        try:",
+                "            iric_mod.cg_iRIC_Close(fid)",
+                "        except Exception:",
+                "            pass",
+            ]
         )
         cmd = [
             python_bin,
@@ -193,6 +216,111 @@ def _handle_run(args: argparse.Namespace) -> int:
     # GUI 本体と同様に CGNS ファイルがある作業ディレクトリで実行する
     completed = subprocess.run(cmd, cwd=cgns_path.parent, env=env, check=False)
     return completed.returncode
+
+
+def _handle_init_case(args: argparse.Namespace) -> int:
+    """init-case サブコマンドを実行し、検証用 CGNS ケースを生成する。"""
+    iric_root = Path(args.iric_root) if args.iric_root else None
+    calc_schema = parse_solver_definition(args.solver, iric_root)["calculation_conditions"]
+    overrides = parse_key_value_pairs(args.set, calc_schema)
+    summary = create_sample_case(
+        Path(args.cgns),
+        solver_name=args.solver,
+        ni=args.ni,
+        nj=args.nj,
+        length=args.length,
+        width=args.width,
+        slope=args.slope,
+        overrides=overrides,
+        iric_root=iric_root,
+    )
+
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"生成ファイル  : {summary['file']}")
+    print(f"対象ソルバー  : {summary['solver']}")
+    print(f"格子サイズ    : {summary['grid_size']} (Nodes={summary['node_count']}, Cells={summary['cell_count']})")
+    print(f"水路形状      : length={summary['channel_length']}, width={summary['channel_width']}, slope={summary['slope']}")
+    print(f"初期条件件数  : {len(summary['conditions'])}")
+    return 0
+
+
+def _handle_cond_get(args: argparse.Namespace) -> int:
+    """cond-get サブコマンドを実行し、計算条件を表示する。"""
+    iric_root = Path(args.iric_root) if args.iric_root else None
+    result = read_conditions(
+        Path(args.cgns),
+        solver_name=args.solver,
+        keys=args.key,
+        iric_root=iric_root,
+    )
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"CGNS ファイル : {result['file']}")
+    print(f"対象ソルバー  : {result['solver']}")
+    for key, val in result["conditions"].items():
+        print(f"  {key:<16} = {val}")
+    if result["missing"]:
+        print(f"未設定/未検出 : {', '.join(result['missing'])}")
+    return 0
+
+
+def _handle_cond_set(args: argparse.Namespace) -> int:
+    """cond-set サブコマンドを実行し、計算条件を上書きする。"""
+    iric_root = Path(args.iric_root) if args.iric_root else None
+    calc_schema = (
+        parse_solver_definition(args.solver, iric_root)["calculation_conditions"]
+        if args.solver
+        else None
+    )
+    updates = parse_key_value_pairs(args.set, calc_schema)
+    result = update_conditions(
+        Path(args.cgns),
+        updates=updates,
+        solver_name=args.solver,
+        iric_root=iric_root,
+    )
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"更新ファイル  : {result['file']}")
+    for key, val in result["updated"].items():
+        print(f"  {key:<16} <- {val}")
+    return 0
+
+
+def _handle_result(args: argparse.Namespace) -> int:
+    """result サブコマンドを実行し、計算結果サマリを表示する。"""
+    iric_root = Path(args.iric_root) if args.iric_root else None
+    summary = summarize_results(
+        Path(args.cgns),
+        step=args.step,
+        variables=args.var,
+        iric_root=iric_root,
+    )
+
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"CGNS ファイル     : {summary['file']}")
+    print(f"計算結果ステップ数: {summary['solution_count']}")
+    if summary["step"] is None:
+        return 0
+    print(f"対象ステップ      : {summary['step']} (time={summary['time']})")
+    for var_name, stats in summary["variables"].items():
+        print(
+            f"  {var_name:<16} min={stats['min']:.6g}, "
+            f"max={stats['max']:.6g}, mean={stats['mean']:.6g}"
+        )
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -246,6 +374,70 @@ def build_parser() -> argparse.ArgumentParser:
         help="Python ソルバー実行時に使う Python 実行ファイル（既定: 現在の uv 環境）",
     )
     p_run.set_defaults(func=_handle_run)
+
+    p_init = subparsers.add_parser(
+        "init-case",
+        help="ソルバー定義に基づく検証用 2D サンプル CGNS ケースを生成する",
+    )
+    p_init.add_argument("cgns", help="出力先 CGNS ファイルパス")
+    p_init.add_argument("--solver", default="NaysMini", help="対象ソルバー名（既定: NaysMini）")
+    p_init.add_argument("--ni", type=int, default=11, help="流下方向格子点数（既定: 11）")
+    p_init.add_argument("--nj", type=int, default=5, help="横断方向格子点数（既定: 5）")
+    p_init.add_argument("--length", type=float, default=10.0, help="水路長 (m)（既定: 10.0）")
+    p_init.add_argument("--width", type=float, default=1.0, help="水路幅 (m)（既定: 1.0）")
+    p_init.add_argument("--slope", type=float, default=0.001, help="河床勾配（既定: 0.001）")
+    p_init.add_argument(
+        "--set",
+        action="append",
+        metavar="KEY=VALUE",
+        help="既定の計算条件を上書きする（複数指定可）",
+    )
+    p_init.add_argument("--json", action="store_true", help="JSON 形式で出力する")
+    p_init.set_defaults(func=_handle_init_case)
+
+    p_cond_get = subparsers.add_parser(
+        "cond-get",
+        help="CGNS ファイルから計算条件を読み取って表示する",
+    )
+    p_cond_get.add_argument("cgns", help="対象の CGNS ファイルパス")
+    p_cond_get.add_argument("--solver", default="NaysMini", help="定義参照ソルバー名（既定: NaysMini）")
+    p_cond_get.add_argument(
+        "--key",
+        action="append",
+        help="取得したい計算条件キー（未指定時は definition.xml の全項目）",
+    )
+    p_cond_get.add_argument("--json", action="store_true", help="JSON 形式で出力する")
+    p_cond_get.set_defaults(func=_handle_cond_get)
+
+    p_cond_set = subparsers.add_parser(
+        "cond-set",
+        help="CGNS ファイルの計算条件を直接書き換える",
+    )
+    p_cond_set.add_argument("cgns", help="対象の CGNS ファイルパス")
+    p_cond_set.add_argument("--solver", help="型解決に使う定義参照ソルバー名（任意）")
+    p_cond_set.add_argument(
+        "--set",
+        action="append",
+        required=True,
+        metavar="KEY=VALUE",
+        help="更新する計算条件（複数指定可）",
+    )
+    p_cond_set.add_argument("--json", action="store_true", help="JSON 形式で出力する")
+    p_cond_set.set_defaults(func=_handle_cond_set)
+
+    p_result = subparsers.add_parser(
+        "result",
+        help="計算結果ステップ・節点変数の統計サマリ (min/max/mean) を抽出する",
+    )
+    p_result.add_argument("cgns", help="対象の CGNS ファイルパス")
+    p_result.add_argument("--step", type=int, help="対象ステップ番号（既定: 最終ステップ）")
+    p_result.add_argument(
+        "--var",
+        action="append",
+        help="抽出する節点変数名（複数指定可、未指定時は主要変数を自動探索）",
+    )
+    p_result.add_argument("--json", action="store_true", help="JSON 形式で出力する")
+    p_result.set_defaults(func=_handle_result)
 
     return parser
 

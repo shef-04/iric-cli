@@ -17,6 +17,8 @@ dist/
 *.cgns
 !tests/**/*.cgn
 !examples/**/*.cgn
+.cancel_ok
+.cancel
 
 # エディタ・OS 設定
 .vscode/

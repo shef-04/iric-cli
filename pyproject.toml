@@ -8,6 +8,19 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     # iric.py が配列変換で numpy に依存するため必須
     "numpy>=1.26,<2.0",
+    # NaysMini などの Python ソルバー実行に必要な JIT コンパイラ
+    "numba>=0.59,<0.61",
+]
+
+[project.optional-dependencies]
+# 追加の科学計算・可視化・座標変換パッケージが必要なソルバー向け
+science = [
+    "scipy>=1.13",
+    "pandas>=2.2",
+    "matplotlib>=3.8",
+    "pyproj>=3.6",
+    "requests>=2.32",
+    "beautifulsoup4>=4.12",
 ]
 
 [project.scripts]

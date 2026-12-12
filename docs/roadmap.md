@@ -6,27 +6,28 @@
 
 ## 全体ロードマップ
 
-### Phase 1: `uv` 接続基盤と CLI 最小構成（現在）
+### Phase 1: `uv` 接続基盤と CLI 最小構成（達成）
 - [x] `iriclib_v4` / `prepost-gui` / ローカル SDK 構造の調査
 - [x] `uv` ベースのプロジェクト初期化（Python 3.12）
 - [x] DLL / SDK 動的ブリッジ (`doctor`, `solvers`, `inspect`, `run`) の実装
-- [ ] サンプル CGNS を用いたテストスイート（`pytest`）整備
+- [x] サンプル CGNS (`examples/naysmini/Case1.cgn`) 生成と `NaysMini` 実計算の E2E 検証
 
 ### Phase 2: 本家 `i-RIC/iriclib_v4` への wheel 化・バグ修正・ドキュメント貢献検討
 - [ ] `iriclib_solution.cpp` の `cg_iRIC_Read_Sol_*` における `biterData()` ヌルポインタチェック漏れ修正（`IRIC_MODE_READ` で解が無い CGNS を読むとアクセス違反が起きるバグを調査中に確認）
 - [ ] `iriclib_v4/python_binding` を `pyproject.toml`（`scikit-build-core` 等）で標準 wheel 化する PoC 検証
-- [ ] 依存 DLL の同梱、および既存 Python ソルバー群での `uv` / `pip` 動作検証（特に `gdal` 等のネイティブ依存の棚卸し）
+- [x] 既存 Python ソルバー群の依存棚卸し（導入済み公式 3 ソルバーは `gdal` 非依存・`numpy` + `numba` で `uv` 完結動作を確認）
 - [ ] 本家リポジトリへ事前相談の Issue を起票し、方針合意の上で PR を作成
 
-### Phase 3: `iric-cli` の実務機能拡充
+### Phase 3: `iric-cli` の実務機能拡充（進行中）
 - [ ] `.ipro` プロジェクトファイルの展開・再梱包サポート
-- [ ] 計算条件・境界条件の JSON / YAML によるダンプ＆書き換えコマンド
+- [x] 検証用サンプル CGNS 生成 (`init-case`) と計算条件の読み書き (`cond-get` / `cond-set`)
+- [x] 計算結果の統計サマリ JSON 抽出 (`result`)
+- [ ] 境界条件・格子属性（河床高など）の一括インポート / エクスポート
 - [ ] 複数ケースのパラメータスイープ・バッチ実行機能
-- [ ] 計算結果（時系列・格子値）の CSV / Parquet / JSON エクスポート
 
-### Phase 4: `iric-skills`（AI エージェント連携）
-- [ ] `iric-cli` の `--json` 出力とコマンド体系をベースにしたエージェント向けスキル定義の作成
-- [ ] 条件変更 → ヘッドレス実行 → 収束・結果検証を自律ループで回すワークフローの確立
+### Phase 4: `iric-skills`（AI エージェント連携・初期構築済み）
+- [x] `iric-cli` の `--json` 出力とコマンド体系をベースにしたエージェント向けスキル定義（[skills/iric-cli/SKILL.md](../skills/iric-cli/SKILL.md)）の作成
+- [ ] 条件変更 → ヘッドレス実行 → 収束・結果検証を自律ループで回す本格検証・テスト整備（`pytest`）
 
 ---
 

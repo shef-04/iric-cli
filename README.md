@@ -28,7 +28,7 @@ GUI（`prepost-gui`）を起動せずに CGNS ファイル（`Case1.cgn` など�
 ### セットアップと動作確認
 
 ```powershell
-# 1. 仮想環境の作成と依存関係の同期（Python 3.12 + numpy）
+# 1. 仮想環境の作成と依存関係の同期（Python 3.12 + numpy + numba）
 uv sync
 
 # 2. SDK・DLL・import iric の接続診断
@@ -37,14 +37,23 @@ uv run iric-cli doctor
 # 3. ローカルに導入されているソルバー一覧を表示
 uv run iric-cli solvers
 
-# 4. CGNS ファイルの概要を確認
-uv run iric-cli inspect path\to\Case1.cgn
+# 4. 検証用サンプルケースの作成（または既存 examples/naysmini/Case1.cgn の検査）
+uv run iric-cli init-case examples\naysmini\Case1.cgn --solver NaysMini --set etime=0.05 --set tuk=0.01 --set dt=0.01
+uv run iric-cli inspect examples\naysmini\Case1.cgn
 
-# 5. ヘッドレスでソルバーを実行（例: Nays2DH / NaysMini）
-uv run iric-cli run Nays2DH path\to\Case1.cgn
+# 5. 計算条件の確認・書き換え
+uv run iric-cli cond-get examples\naysmini\Case1.cgn --solver NaysMini
+uv run iric-cli cond-set examples\naysmini\Case1.cgn --solver NaysMini --set qp=0.06
+
+# 6. ヘッドレスでソルバーを実行し、計算結果サマリを JSON 抽出
+uv run iric-cli run NaysMini examples\naysmini\Case1.cgn
+uv run iric-cli result examples\naysmini\Case1.cgn --json
 ```
 
-全コマンドで `--json` オプション（`doctor` / `solvers` / `inspect`）および `--iric-root <path>` オプションを利用できます。
+全コマンドで `--json` オプション（`run` 以外）および `--iric-root <path>` オプションを利用できます。
+
+> **Python ソルバーの `uv` 互換性について**
+> ローカル導入されている公式 Python ソルバー（`NaysMini`, `EvaTRiP`, `RiTER_Xsec`）の依存を確認したところ、Miniconda の重い要因である `gdal` には依存しておらず、`numpy` と `numba` のみで `uv` 上で完結動作することを確認しています（`scipy` / `pandas` / `matplotlib` 等が必要な場合は `uv sync --extra science` で導入できます）。
 
 ---
 
@@ -58,11 +67,18 @@ iric-cli/
 ├── docs/
 │   ├── architecture.md      # iRIC v4 内部調査結果とブリッジ設計
 │   └── roadmap.md           # iriclib_v4 wheel化〜iric-cli〜iric-skills 構想
+├── examples/
+│   └── naysmini/
+│       └── Case1.cgn        # NaysMini 検証用サンプル CGNS（計算結果含む）
+├── skills/
+│   └── iric-cli/
+│       └── SKILL.md         # AI エージェント用スキル定義
 └── src/
     └── iric_cli/
         ├── __init__.py
         ├── bridge.py        # SDK・DLL・ソルバー解決ブリッジ
-        └── cli.py           # CLI エントリポイント (doctor/solvers/inspect/run)
+        ├── case_ops.py      # definition.xml 解析・CGNS 生成/条件/結果抽出
+        └── cli.py           # CLI エントリポイント
 ```
 
 ---
@@ -71,6 +87,7 @@ iric-cli/
 
 * [アーキテクチャ・iRIC v4 調査メモ](docs/architecture.md)
 * [ロードマップ・OSS コントリビューション計画](docs/roadmap.md)
+* [AI エージェント用スキル定義 (SKILL.md)](skills/iric-cli/SKILL.md)
 
 ## ライセンス
 
