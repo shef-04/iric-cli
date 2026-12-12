@@ -30,19 +30,25 @@ description: iRIC v4 の CGNS ケース作成・計算条件変更・ヘッド�
    ```powershell
    uv run iric-cli cond-set work\Case1.cgn --solver NaysMini --set qp=0.08 --set snm=0.025 --json
    ```
-   `--solver` を指定すると `definition.xml` に基づいて `integer` / `real` / `string` の型を正確に保ったまま書き込めます。
+   `--solver` を指定すると `definition.xml` に基づいて `integer` / `real` / `string` の型を正確に保ったまま書き込めます（`Nays2DH` の場合は `etime` / `discharge` / `water_level` を `discharge_waterlevel` に透過反映します）。
 
-4. **ヘッドレスでのソルバー実行 (`run`)**
+4. **長期間計算の事前所要時間見積もり (`estimate`)**
    ```powershell
-   uv run iric-cli run NaysMini work\Case1.cgn
+   uv run iric-cli estimate Nays2DH work\Case1.cgn --dry-steps 400 --json
    ```
-   Python 製ソルバー（`.py`）は `uv` 仮想環境上で DLL パスとスクリプトパスを解決したうえで直接実行され、終了時にファイルハンドルのクローズまで保証されます。ネイティブソルバー（`.exe`）は SDK / `guis/prepost` の DLL パスを付与して起動します。
+   本番計算を投げる前に、セル数×総ステップ数や予定出力回数の静的試算と、一時コピーを使った 2 点ショートラン実測外挿（起動オーバーヘッド分離＋安全率 `1.3x` 込み）で所要時間を見積もります。
 
-5. **計算結果の抽出・評価 (`result`)**
+5. **ヘッドレスでのソルバー実行 (`run`)**
+   ```powershell
+   uv run iric-cli run Nays2DH work\Case1.cgn --json
+   ```
+   Python 製ソルバー（`.py`）は `uv` 仮想環境上で DLL パスとスクリプトパスを解決したうえで直接実行され、終了時にファイルハンドルのクローズまで保証されます。ネイティブソルバー（`.exe`）は SDK / `guis/prepost` の DLL パスを付与して起動し、実測実行時間（`elapsed_sec`）を返します。
+
+6. **計算結果の抽出・評価 (`result`)**
    ```powershell
    uv run iric-cli result work\Case1.cgn --json
    ```
-   出力される `solution_count`、`step`、`time`、`variables`（`Depth`, `WaterSurface`, `VelocityX`, `VelocityY`, `Vorticity` などの `min` / `max` / `mean`）を評価し、必要に応じてステップ 3 へ戻って条件を再調整する。
+   出力される `solution_count`、`step`、`time`、`variables`（`Depth` / `Depth(m)`、`VelocityX` / `Velocity(ms-1)X` 等）の `min` / `max` / `mean` を評価し、必要に応じてステップ 3 へ戻って条件を再調整する。
 
 ## 注意事項とベストプラクティス
 

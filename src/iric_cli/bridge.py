@@ -5,7 +5,9 @@ from __future__ import annotations
 import ctypes
 import importlib
 import os
+import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -281,3 +283,100 @@ def find_solver(solver_query: str, iric_root: Path | None = None) -> dict[str, A
     raise ValueError(
         f"ソルバー '{solver_query}' が見つかりません。利用可能なソルバー: {available}"
     )
+
+
+def run_solver_process(
+    solver_query: str,
+    cgns_path: Path,
+    *,
+    iric_root: Path | None = None,
+    python_bin: str | None = None,
+    capture_output: bool = False,
+) -> dict[str, Any]:
+    """GUI を介さずヘッドレスで対象ソルバーを起動し、終了コードと実測時間を返す。"""
+    resolved_root = resolve_iric_root(iric_root)
+    solver = find_solver(solver_query, resolved_root)
+    if not solver["executable_exists"]:
+        raise FileNotFoundError(
+            f"ソルバー実行ファイルが見つかりません: {solver['executable_path']}"
+        )
+
+    resolved_cgns = cgns_path.resolve()
+    if not resolved_cgns.is_file():
+        raise FileNotFoundError(f"CGNS ファイルが見つかりません: {resolved_cgns}")
+
+    # 既存の環境変数に iRIC SDK / prepost / site-packages のパスを追加して子プロセスへ渡す
+    env = os.environ.copy()
+    dll_dirs = [str(p) for p in collect_dll_dirs(resolved_root)]
+    if dll_dirs:
+        env["PATH"] = os.pathsep.join(dll_dirs) + os.pathsep + env.get("PATH", "")
+
+    site_packages = resolved_root / "sdk" / "c" / "bin" / "Lib" / "site-packages"
+    if site_packages.is_dir():
+        existing_pythonpath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            f"{site_packages}{os.pathsep}{existing_pythonpath}"
+            if existing_pythonpath
+            else str(site_packages)
+        )
+
+    exec_path = Path(solver["executable_path"])
+    if solver["kind"] == "python":
+        selected_python = python_bin or sys.executable
+        # Python 3.8以降のWindowsではPATHではなくadd_dll_directory()が必要なため、
+        # 起動前にDLLディレクトリとソルバー配置ディレクトリを登録する。
+        # また終了時に未クローズの write_fid が残っていれば安全に Close してフラッシュする。
+        bootstrap = "\n".join(
+            [
+                "import os, runpy, sys",
+                "dll_dirs = sys.argv[1].split(os.pathsep) if sys.argv[1] else []",
+                "_handles = [os.add_dll_directory(d) for d in dll_dirs if hasattr(os, 'add_dll_directory') and os.path.isdir(d)]",
+                "script_path = sys.argv[2]",
+                "sys.path.insert(0, os.path.dirname(script_path))",
+                "sys.argv = [script_path, sys.argv[3]]",
+                "try:",
+                "    runpy.run_path(script_path, run_name='__main__')",
+                "finally:",
+                "    common_mod = sys.modules.get('common')",
+                "    iric_mod = sys.modules.get('iric')",
+                "    fid = getattr(common_mod, 'write_fid', None) if common_mod else None",
+                "    if iric_mod is not None and isinstance(fid, int) and fid > 0:",
+                "        try:",
+                "            iric_mod.cg_iRIC_Close(fid)",
+                "        except Exception:",
+                "            pass",
+            ]
+        )
+        cmd = [
+            selected_python,
+            "-u",
+            "-c",
+            bootstrap,
+            os.pathsep.join(dll_dirs),
+            str(exec_path),
+            resolved_cgns.name,
+        ]
+    else:
+        cmd = [str(exec_path), resolved_cgns.name]
+
+    # GUI 本体と同様に CGNS ファイルがある作業ディレクトリで実行する
+    start = time.perf_counter()
+    completed = subprocess.run(
+        cmd,
+        cwd=resolved_cgns.parent,
+        env=env,
+        capture_output=capture_output,
+        text=capture_output,
+        check=False,
+    )
+    elapsed_sec = time.perf_counter() - start
+
+    return {
+        "solver": solver["name"],
+        "kind": solver["kind"],
+        "file": str(resolved_cgns),
+        "returncode": completed.returncode,
+        "elapsed_sec": elapsed_sec,
+        "stdout": completed.stdout if capture_output else None,
+        "stderr": completed.stderr if capture_output else None,
+    }

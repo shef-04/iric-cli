@@ -4,24 +4,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable
 
 from iric_cli import __version__
 from iric_cli.bridge import (
-    collect_dll_dirs,
     diagnose_environment,
-    find_solver,
     has_base_iterative_data,
     list_solvers,
     load_iric,
-    resolve_iric_root,
+    run_solver_process,
 )
 from iric_cli.case_ops import (
     create_sample_case,
+    estimate_runtime,
     parse_key_value_pairs,
     parse_solver_definition,
     read_conditions,
@@ -148,74 +145,72 @@ def _handle_inspect(args: argparse.Namespace) -> int:
 
 def _handle_run(args: argparse.Namespace) -> int:
     """run サブコマンドを実行し、GUI を介さずソルバーを起動する。"""
-    resolved_root = resolve_iric_root(args.iric_root)
-    solver = find_solver(args.solver, resolved_root)
-    if not solver["executable_exists"]:
-        raise FileNotFoundError(
-            f"ソルバー実行ファイルが見つかりません: {solver['executable_path']}"
-        )
+    iric_root = Path(args.iric_root) if args.iric_root else None
+    result = run_solver_process(
+        args.solver,
+        Path(args.cgns),
+        iric_root=iric_root,
+        python_bin=args.python,
+        capture_output=bool(args.json),
+    )
 
-    cgns_path = Path(args.cgns).resolve()
-    if not cgns_path.is_file():
-        raise FileNotFoundError(f"CGNS ファイルが見つかりません: {cgns_path}")
+    if args.json:
+        payload = {
+            "solver": result["solver"],
+            "kind": result["kind"],
+            "file": result["file"],
+            "returncode": result["returncode"],
+            "elapsed_sec": round(result["elapsed_sec"], 4),
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return int(result["returncode"])
 
-    # 既存の環境変数に iRIC SDK / prepost / site-packages のパスを追加して子プロセスへ渡す
-    env = os.environ.copy()
-    dll_dirs = [str(p) for p in collect_dll_dirs(resolved_root)]
-    if dll_dirs:
-        env["PATH"] = os.pathsep.join(dll_dirs) + os.pathsep + env.get("PATH", "")
+    print(
+        f"[iric-cli] 計算完了: 実測 {result['elapsed_sec']:.3f} 秒 "
+        f"(returncode={result['returncode']})"
+    )
+    return int(result["returncode"])
 
-    site_packages = resolved_root / "sdk" / "c" / "bin" / "Lib" / "site-packages"
-    if site_packages.is_dir():
-        existing_pythonpath = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = (
-            f"{site_packages}{os.pathsep}{existing_pythonpath}"
-            if existing_pythonpath
-            else str(site_packages)
-        )
 
-    exec_path = Path(solver["executable_path"])
-    if solver["kind"] == "python":
-        python_bin = args.python or sys.executable
-        # Python 3.8以降のWindowsではPATHではなくadd_dll_directory()が必要なため、
-        # 起動前にDLLディレクトリとソルバー配置ディレクトリを登録する。
-        # また終了時に未クローズの write_fid が残っていれば安全に Close してフラッシュする。
-        bootstrap = "\n".join(
-            [
-                "import os, runpy, sys",
-                "dll_dirs = sys.argv[1].split(os.pathsep) if sys.argv[1] else []",
-                "_handles = [os.add_dll_directory(d) for d in dll_dirs if hasattr(os, 'add_dll_directory') and os.path.isdir(d)]",
-                "script_path = sys.argv[2]",
-                "sys.path.insert(0, os.path.dirname(script_path))",
-                "sys.argv = [script_path, sys.argv[3]]",
-                "try:",
-                "    runpy.run_path(script_path, run_name='__main__')",
-                "finally:",
-                "    common_mod = sys.modules.get('common')",
-                "    iric_mod = sys.modules.get('iric')",
-                "    fid = getattr(common_mod, 'write_fid', None) if common_mod else None",
-                "    if iric_mod is not None and isinstance(fid, int) and fid > 0:",
-                "        try:",
-                "            iric_mod.cg_iRIC_Close(fid)",
-                "        except Exception:",
-                "            pass",
-            ]
-        )
-        cmd = [
-            python_bin,
-            "-u",
-            "-c",
-            bootstrap,
-            os.pathsep.join(dll_dirs),
-            str(exec_path),
-            cgns_path.name,
-        ]
-    else:
-        cmd = [str(exec_path), cgns_path.name]
+def _handle_estimate(args: argparse.Namespace) -> int:
+    """estimate サブコマンドを実行し、静的試算＋ショートラン外挿で計算時間を見積もる。"""
+    iric_root = Path(args.iric_root) if args.iric_root else None
+    report = estimate_runtime(
+        args.solver,
+        Path(args.cgns),
+        dry_steps=args.dry_steps,
+        safety_factor=args.safety_factor,
+        iric_root=iric_root,
+        python_bin=args.python,
+    )
 
-    # GUI 本体と同様に CGNS ファイルがある作業ディレクトリで実行する
-    completed = subprocess.run(cmd, cwd=cgns_path.parent, env=env, check=False)
-    return completed.returncode
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
+    st = report["static"]
+    d1, d2 = report["dry_runs"]
+    print(f"対象ファイル      : {report['file']}")
+    print(f"対象ソルバー      : {report['solver']}")
+    print(f"格子規模          : Nodes={st['node_count']}, Cells={st['cell_count']}")
+    print(
+        f"計算条件          : etime={st['etime']}s, dt={st['dt']}s, "
+        f"tuk={st['tuk']}s (総ステップ数={st['total_steps']}, 出力回数={st['expected_outputs']})"
+    )
+    print(f"負荷指標          : {st['cell_steps']:,} cell-steps")
+    print(
+        f"ショートラン実測  : {d1['steps']} steps -> {d1['elapsed_sec']:.3f}s / "
+        f"{d2['steps']} steps -> {d2['elapsed_sec']:.3f}s"
+    )
+    print(
+        f"推定単価 / 初期負荷: {report['estimated_per_step_ms']:.3f} ms/step "
+        f"(初期オーバーヘッド {report['estimated_init_sec']:.3f}s)"
+    )
+    print(
+        f"予測計算時間      : {report['estimated_sec']:.3f} 秒 "
+        f"(安全率 {report['safety_factor']}x 適用: {report['estimated_with_margin_sec']:.3f} 秒)"
+    )
+    return 0
 
 
 def _handle_init_case(args: argparse.Namespace) -> int:
@@ -373,7 +368,33 @@ def build_parser() -> argparse.ArgumentParser:
         "--python",
         help="Python ソルバー実行時に使う Python 実行ファイル（既定: 現在の uv 環境）",
     )
+    p_run.add_argument("--json", action="store_true", help="実行結果と実測秒数を JSON 形式で出力する")
     p_run.set_defaults(func=_handle_run)
+
+    p_estimate = subparsers.add_parser(
+        "estimate",
+        help="静的パラメータ試算とショートラン実測外挿により計算時間を予測する",
+    )
+    p_estimate.add_argument("solver", help="ソルバー名またはフォルダ ID（例: Nays2DH, NaysMini）")
+    p_estimate.add_argument("cgns", help="対象 CGNS ファイルパス（例: Case1.cgn）")
+    p_estimate.add_argument(
+        "--dry-steps",
+        type=int,
+        default=300,
+        help="ショートラン外挿時の最大テストステップ数（既定: 300）",
+    )
+    p_estimate.add_argument(
+        "--safety-factor",
+        type=float,
+        default=1.3,
+        help="反復収束変動を考慮した安全率（既定: 1.3）",
+    )
+    p_estimate.add_argument(
+        "--python",
+        help="Python ソルバー実行時に使う Python 実行ファイル（既定: 現在の uv 環境）",
+    )
+    p_estimate.add_argument("--json", action="store_true", help="JSON 形式で出力する")
+    p_estimate.set_defaults(func=_handle_estimate)
 
     p_init = subparsers.add_parser(
         "init-case",

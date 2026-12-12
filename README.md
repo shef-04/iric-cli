@@ -45,12 +45,22 @@ uv run iric-cli inspect examples\naysmini\Case1.cgn
 uv run iric-cli cond-get examples\naysmini\Case1.cgn --solver NaysMini
 uv run iric-cli cond-set examples\naysmini\Case1.cgn --solver NaysMini --set qp=0.06
 
-# 6. ヘッドレスでソルバーを実行し、計算結果サマリを JSON 抽出
-uv run iric-cli run NaysMini examples\naysmini\Case1.cgn
-uv run iric-cli result examples\naysmini\Case1.cgn --json
+# 6. 計算時間の事前試算（静的試算＋2点ショートラン実測外挿）
+uv run iric-cli estimate Nays2DH examples\nays2dh\Case1.cgn --dry-steps 800
+
+# 7. ヘッドレスでソルバーを実行し、計算結果サマリを JSON 抽出
+uv run iric-cli run Nays2DH examples\nays2dh\Case1.cgn
+uv run iric-cli result examples\nays2dh\Case1.cgn --json
 ```
 
-全コマンドで `--json` オプション（`run` 以外）および `--iric-root <path>` オプションを利用できます。
+全コマンドで `--json` オプションおよび `--iric-root <path>` オプションを利用できます。
+
+### Nays2DH による計算時間予測 vs 実測ベンチマーク
+
+`examples/nays2dh/Case1.cgn`（101×25 格子 / 2,400 セル、`dt=0.005`・`etime=80.0` = 16,000 ステップ）での実測比較：
+
+* **事前予測 (`estimate --dry-steps 800`)**: 200 steps (`0.150s`)・800 steps (`0.376s`) から算出 → **6.093 秒**（安全率 1.3x 適用: **7.921 秒**）
+* **本番実測 (`run Nays2DH`)**: **5.199 秒**（定常収束に伴い後半の反復が減るため、安全マージン内で高精度に一致）
 
 > **Python ソルバーの `uv` 互換性について**
 > ローカル導入されている公式 Python ソルバー（`NaysMini`, `EvaTRiP`, `RiTER_Xsec`）の依存を確認したところ、Miniconda の重い要因である `gdal` には依存しておらず、`numpy` と `numba` のみで `uv` 上で完結動作することを確認しています（`scipy` / `pandas` / `matplotlib` 等が必要な場合は `uv sync --extra science` で導入できます）。
@@ -68,6 +78,8 @@ iric-cli/
 │   ├── architecture.md      # iRIC v4 内部調査結果とブリッジ設計
 │   └── roadmap.md           # iriclib_v4 wheel化〜iric-cli〜iric-skills 構想
 ├── examples/
+│   ├── nays2dh/
+│   │   └── Case1.cgn        # Nays2DH 検証用サンプル CGNS（計算結果含む）
 │   └── naysmini/
 │       └── Case1.cgn        # NaysMini 検証用サンプル CGNS（計算結果含む）
 ├── skills/
@@ -76,8 +88,8 @@ iric-cli/
 └── src/
     └── iric_cli/
         ├── __init__.py
-        ├── bridge.py        # SDK・DLL・ソルバー解決ブリッジ
-        ├── case_ops.py      # definition.xml 解析・CGNS 生成/条件/結果抽出
+        ├── bridge.py        # SDK・DLL・ソルバー起動・実測時間計測ブリッジ
+        ├── case_ops.py      # definition.xml 解析・CGNS 生成/条件/時間試算/結果抽出
         └── cli.py           # CLI エントリポイント
 ```
 
