@@ -1,0 +1,25 @@
+# Python・uv 環境
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# iRIC 計算プロジェクト・一時データ
+*.ipro
+*.cgn
+*.cgns
+!tests/**/*.cgn
+!examples/**/*.cgn
+
+# エディタ・OS 設定
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
