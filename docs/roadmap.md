@@ -6,30 +6,28 @@
 
 ## 全体ロードマップ
 
-### Phase 1: `uv` 接続基盤と CLI 最小構成（達成）
+### Phase 1: Rust 単一バイナリ CLI 基盤と E2E 検証（達成）
 - [x] `iriclib_v4` / `prepost-gui` / ローカル SDK 構造の調査
-- [x] `uv` ベースのプロジェクト初期化（Python 3.12）
-- [x] DLL / SDK 動的ブリッジ (`doctor`, `solvers`, `inspect`, `run`) の実装
-- [x] サンプル CGNS (`examples/naysmini/Case1.cgn`) 生成と `NaysMini` 実計算の E2E 検証
+- [x] Rust による `iriclib.dll` / `hdf5.dll` 直接 FFI 実装（Python 依存ゼロの単一 `iric-cli.exe`）
+- [x] 全サブコマンド実装 (`doctor`, `solvers`, `inspect`, `init-case`, `cond-get`, `cond-set`, `run`, `estimate`, `result`)
+- [x] Python ソルバー実行時のインタープリタ自動検出・`--python` / `IRIC_PYTHON` 指定対応
+- [x] `Nays2DH`（ネイティブ）および `NaysMini`（Python）の E2E 実機検証完了
 
-### Phase 2: 本家 `i-RIC/iriclib_v4` への wheel 化・バグ修正・ドキュメント貢献検討
+### Phase 2: 本家 `i-RIC/iriclib_v4` へのバグ修正・wheel 化・ドキュメント貢献検討
 - [ ] `iriclib_solution.cpp` の `cg_iRIC_Read_Sol_*` における `biterData()` ヌルポインタチェック漏れ修正（`IRIC_MODE_READ` で解が無い CGNS を読むとアクセス違反が起きるバグを調査中に確認）
-- [ ] `iriclib_v4/python_binding` を `pyproject.toml`（`scikit-build-core` 等）で標準 wheel 化する PoC 検証
-- [x] 既存 Python ソルバー群の依存棚卸し（導入済み公式 3 ソルバーは `gdal` 非依存・`numpy` + `numba` で `uv` 完結動作を確認）
+- [ ] `iriclib_v4/python_binding` を `pyproject.toml`（`scikit-build-core` 等）で標準 wheel 化する提案・PoC 検証
 - [ ] 本家リポジトリへ事前相談の Issue を起票し、方針合意の上で PR を作成
 
-### Phase 3: `iric-cli` の実務機能拡充（進行中）
+### Phase 3: `iric-cli` の実務機能拡充
 - [ ] `.ipro` プロジェクトファイルの展開・再梱包サポート
-- [x] 検証用サンプル CGNS 生成 (`init-case`) と計算条件の読み書き (`cond-get` / `cond-set`)
-- [x] `Nays2DH`（Functional 条件・IFace/JFace 格子属性）対応と計算実行検証
-- [x] 計算時間の事前試算 (`estimate`: 静的規模算出 ＋ 2点ショートラン外挿) と `run` 実測時間計測
-- [x] 計算結果の統計サマリ JSON 抽出 (`result`)
-- [ ] 境界条件・格子属性（河床高など）の一括インポート / エクスポート
-- [ ] 複数ケースのパラメータスイープ・バッチ実行機能
+- [ ] 計算条件・境界条件・格子属性（河床高など）の一括 JSON/CSV インポート・エクスポート
+- [ ] 複数ケースのパラメータスイープ・並列バッチ実行機能
+- [ ] `run` 実行中のリアルタイム進捗・残時間 (ETA) 表示
+- [ ] Rust ユニットテスト／統合テスト（`cargo test`）と CI 整備
 
 ### Phase 4: `iric-skills`（AI エージェント連携・初期構築済み）
 - [x] `iric-cli` の `--json` 出力とコマンド体系をベースにしたエージェント向けスキル定義（[skills/iric-cli/SKILL.md](../skills/iric-cli/SKILL.md)）の作成
-- [ ] 条件変更 → ヘッドレス実行 → 収束・結果検証を自律ループで回す本格検証・テスト整備（`pytest`）
+- [ ] 条件変更 → 時間見積もり → ヘッドレス実行 → 結果検証を自律ループで回す本格ワークフローの確立
 
 ---
 

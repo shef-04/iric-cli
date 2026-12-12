@@ -1,69 +1,76 @@
 # iric-cli
 
-**iRIC v4** を Miniconda 非依存の `uv` 環境・ヘッドレス CLI・AI エージェント（`iric-skills`）から扱うための Python CLI ツールです。
+**iRIC v4** を単一バイナリ（**Rust 製 `iric-cli.exe`**）からヘッドレス操作・CGNS 読み書き・計算時間試算するための CLI ツールです。
 
-GUI（`prepost-gui`）を起動せずに CGNS ファイル（`Case1.cgn` など）を検査・操作し、インストール済みソルバーをコマンドラインから直接実行するための基盤を提供します。
+GUI（`prepost-gui`）や Python / `uv` 環境に依存せず、`iriclib.dll` を直接呼び出すことで、ネイティブソルバー（`Nays2DH` 等）の計算条件操作・実行・結果抽出までを **Python ゼロ** で完結できます。Python 製ソルバー（`NaysMini` 等）を実行する場合のみ、システムに導入済みの Python インタープリタ（iRIC 同梱 Miniconda 等）を指定・自動検出して起動します。
 
 ---
 
-## 背景と目的
+## 特長
 
-1. **脱 Miniconda・モダン Python（`uv`）対応**
-   * iRIC v4 のインストーラは Python 実行環境として Miniconda を同梱していますが、Python/CGNS API 本体である `iriclib_v4` は標準 Python + CMake + SWIG でビルド可能な構造になっています。
-   * `iric-cli` はローカルの iRIC v4 SDK（`sdk/c/bin`）および依存 DLL 群を動的に解決し、`uv` 仮想環境から直接 `import iric` できるようにします。
-2. **GUI を介さないヘッドレス計算実行**
-   * `prepost-gui` 本体には CLI モードがありませんが、ソルバーの実行自体は `Case1.cgn` を引数に外部プロセスを起動する疎結合な構造です。
-   * CLI から条件検査・ソルバー実行を一貫して回せるようにします。
-3. **AI エージェント向け `iric-skills` の足場**
-   * 構造化出力（`--json`）とスクリプト実行可能な CLI を整備し、将来的に AI エージェントがパラメータ探索や計算ワークフローを自律的に回せるようにします。
+1. **Python 依存ゼロの単一バイナリ（約 1.2 MB）**
+   * `libloading` でローカル iRIC v4（`~/iRIC_v4`）の `iriclib.dll` / `hdf5.dll` を動的ロードするため、Python バージョン（cp312 等）や仮想環境構築が不要です。
+2. **Python ソルバーはインタープリタ指定でそのまま起動**
+   * `definition.xml` の `executable`（`.py` / `.pyc`）を判別し、`--python` / 環境変数 `IRIC_PYTHON` / `~/iRIC_v4/Miniconda3/envs/iric/python.exe` / `PATH` の順でインタープリタを解決して実行します。
+3. **長期間計算の事前所要時間見積もり（`estimate`）**
+   * 格子数・総ステップ数・出力回数の静的試算に加え、一時コピーでの 2 点ショートラン実測外挿（起動オーバーヘッド分離＋安全率 `1.3x`）により計算時間を予測します。
+4. **AI エージェント連携（`--json` & `SKILL.md`）**
+   * 主要コマンドが構造化 JSON 出力に対応しており、`skills/iric-cli/SKILL.md` を通じて AI エージェントが自律的にパラメータ探索を回せます。
 
 ---
 
 ## クイックスタート
 
 ### 前提条件
-* Windows 環境に **iRIC v4** がインストールされていること（既定探索パス: `~/iRIC_v4`、または環境変数 `IRIC_ROOT` / `--iric-root` オプションで指定）
-* [`uv`](https://docs.astral.sh/uv/) がインストールされていること
+* Windows 環境に **iRIC v4** がインストールされていること（既定探索パス: `%USERPROFILE%\iRIC_v4`、または環境変数 `IRIC_ROOT` / `--iric-root` オプションで指定）
 
-### セットアップと動作確認
+### ビルド方法（ソースからビルドする場合）
+Rust (`stable-x86_64-pc-windows-gnu` + MinGW-w64) 環境で以下を実行すると、`target\release\iric-cli.exe` が生成されます。
 
 ```powershell
-# 1. 仮想環境の作成と依存関係の同期（Python 3.12 + numpy + numba）
-uv sync
+cargo build --release
+```
 
-# 2. SDK・DLL・import iric の接続診断
-uv run iric-cli doctor
+### 基本的な使い方
 
-# 3. ローカルに導入されているソルバー一覧を表示
-uv run iric-cli solvers
+```powershell
+# 1. SDK・DLL・iriclib.dll ロード・既定 Python インタープリタを診断
+iric-cli.exe doctor
 
-# 4. 検証用サンプルケースの作成（または既存 examples/naysmini/Case1.cgn の検査）
-uv run iric-cli init-case examples\naysmini\Case1.cgn --solver NaysMini --set etime=0.05 --set tuk=0.01 --set dt=0.01
-uv run iric-cli inspect examples\naysmini\Case1.cgn
+# 2. ローカルに導入されているソルバー一覧を表示
+iric-cli.exe solvers
 
-# 5. 計算条件の確認・書き換え
-uv run iric-cli cond-get examples\naysmini\Case1.cgn --solver NaysMini
-uv run iric-cli cond-set examples\naysmini\Case1.cgn --solver NaysMini --set qp=0.06
+# 3. 検証用サンプルケースの作成（または既存 examples 配下の検査）
+iric-cli.exe init-case examples\nays2dh\Case1.cgn --solver Nays2DH --ni 101 --nj 25 --length 100.0 --width 10.0 --slope 0.002 --set dt=0.005 --set tuk=20.0 --set t_out_start=0.0 --set etime=80.0 --set discharge=0.4
+iric-cli.exe inspect examples\nays2dh\Case1.cgn
 
-# 6. 計算時間の事前試算（静的試算＋2点ショートラン実測外挿）
-uv run iric-cli estimate Nays2DH examples\nays2dh\Case1.cgn --dry-steps 800
+# 4. 計算条件の確認・書き換え
+iric-cli.exe cond-get examples\nays2dh\Case1.cgn --solver Nays2DH --key etime --key discharge --key dt --key tuk
+iric-cli.exe cond-set examples\nays2dh\Case1.cgn --solver Nays2DH --set discharge=0.4
 
-# 7. ヘッドレスでソルバーを実行し、計算結果サマリを JSON 抽出
-uv run iric-cli run Nays2DH examples\nays2dh\Case1.cgn
-uv run iric-cli result examples\nays2dh\Case1.cgn --json
+# 5. 計算時間の事前試算（静的試算＋2点ショートラン実測外挿）
+iric-cli.exe estimate Nays2DH examples\nays2dh\Case1.cgn --dry-steps 400
+
+# 6. ヘッドレスでソルバーを実行し、計算結果サマリを JSON 抽出
+iric-cli.exe run Nays2DH examples\nays2dh\Case1.cgn --json
+iric-cli.exe result examples\nays2dh\Case1.cgn --json
+
+# Python 製ソルバーを実行する場合（既定の Miniconda または任意インタープリタを指定）
+iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --json
+iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --python C:\path\to\python.exe --json
 ```
 
 全コマンドで `--json` オプションおよび `--iric-root <path>` オプションを利用できます。
 
-### Nays2DH による計算時間予測 vs 実測ベンチマーク
+---
 
-`examples/nays2dh/Case1.cgn`（101×25 格子 / 2,400 セル、`dt=0.005`・`etime=80.0` = 16,000 ステップ）での実測比較：
+## E2E 実測ベンチマーク（Rust 版 `iric-cli.exe`）
 
-* **事前予測 (`estimate --dry-steps 800`)**: 200 steps (`0.150s`)・800 steps (`0.376s`) から算出 → **6.093 秒**（安全率 1.3x 適用: **7.921 秒**）
-* **本番実測 (`run Nays2DH`)**: **5.199 秒**（定常収束に伴い後半の反復が減るため、安全マージン内で高精度に一致）
-
-> **Python ソルバーの `uv` 互換性について**
-> ローカル導入されている公式 Python ソルバー（`NaysMini`, `EvaTRiP`, `RiTER_Xsec`）の依存を確認したところ、Miniconda の重い要因である `gdal` には依存しておらず、`numpy` と `numba` のみで `uv` 上で完結動作することを確認しています（`scipy` / `pandas` / `matplotlib` 等が必要な場合は `uv sync --extra science` で導入できます）。
+* **ネイティブソルバー（`Nays2DH`）**: [examples/nays2dh/Case1.cgn](examples/nays2dh/Case1.cgn)（`101×25` 格子 / 2,400 セル、`dt=0.005`・`etime=80.0` = 16,000 ステップ）
+  * **事前予測 (`estimate --dry-steps 400`)**: 100 steps (`0.090s`)・400 steps (`0.191s`) → **5.412 秒**（安全率 1.3x 適用: **7.036 秒**）
+  * **本番実測 (`run Nays2DH`)**: **6.878 秒**（Python インタープリタ不使用・安全率 1.3x 以内に収まる精度）
+* **Python ソルバー（`NaysMini`）**: [examples/naysmini/Case1.cgn](examples/naysmini/Case1.cgn)（`11×5` 格子、`etime=0.05`）
+  * **本番実測 (`run NaysMini`)**: **6.066 秒**（自動検出した `Miniconda3\envs\iric\python.exe` を使用、`solution_count=6`）
 
 ---
 
@@ -71,12 +78,12 @@ uv run iric-cli result examples\nays2dh\Case1.cgn --json
 
 ```text
 iric-cli/
-├── pyproject.toml           # uv / hatchling パッケージ定義 (Python 3.12)
-├── .python-version          # ABI 一致用バージョン固定 (3.12)
+├── Cargo.toml               # Rust クレート定義 & リリース最適化設定
+├── Cargo.lock
 ├── README.md
 ├── docs/
-│   ├── architecture.md      # iRIC v4 内部調査結果とブリッジ設計
-│   └── roadmap.md           # iriclib_v4 wheel化〜iric-cli〜iric-skills 構想
+│   ├── architecture.md      # iRIC v4 内部調査結果と Rust FFI 設計
+│   └── roadmap.md           # ロードマップ・OSS コントリビューション計画
 ├── examples/
 │   ├── nays2dh/
 │   │   └── Case1.cgn        # Nays2DH 検証用サンプル CGNS（計算結果含む）
@@ -86,11 +93,10 @@ iric-cli/
 │   └── iric-cli/
 │       └── SKILL.md         # AI エージェント用スキル定義
 └── src/
-    └── iric_cli/
-        ├── __init__.py
-        ├── bridge.py        # SDK・DLL・ソルバー起動・実測時間計測ブリッジ
-        ├── case_ops.py      # definition.xml 解析・CGNS 生成/条件/時間試算/結果抽出
-        └── cli.py           # CLI エントリポイント
+    ├── main.rs              # clap CLI エントリポイント
+    ├── iric_ffi.rs          # iriclib.dll / hdf5.dll 動的ロード & C FFI ラッパー
+    ├── env.rs               # 環境・Python インタープリタ解決・definition.xml・実行
+    └── ops.rs               # CGNS 検査/生成・条件読み書き・結果抽出・時間試算
 ```
 
 ---

@@ -1,15 +1,8 @@
-# Python・uv 環境
-.venv/
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.eggs/
-build/
-dist/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
+# Rust ビルド成果物
+/target/
+**/*.rs.bk
+*.pdb
+*.exe
 
 # iRIC 計算プロジェクト・一時データ
 *.ipro
