@@ -27,13 +27,17 @@ const DEFAULT_RESULT_VARIABLES: &[&str] = &[
     "Velocity(ms-1)X",
     "Velocity(ms-1)Y",
     "Elevation(m)",
+    "ElevationChange(m)",
     "FroudeNumber",
+    "ShieldsNumber",
     "ShearStress(Nm-2)",
     "Vorticity(s-1)",
+    "BedloadFlux(m2s-1)X",
+    "BedloadFlux(m2s-1)Y",
 ];
 
 /// Functional（ハイドログラフ）へ透過マップする仮想計算条件キー
-const VIRTUAL_HYDRO_KEYS: &[&str] = &["etime", "discharge", "water_level"];
+const VIRTUAL_HYDRO_KEYS: &[&str] = &["etime", "discharge", "water_level", "hydrograph"];
 
 /// 型付きの計算条件値（JSON 出力時は数値・文字列をそのまま表現する）
 #[derive(Debug, Clone, Serialize)]
@@ -333,12 +337,75 @@ fn read_discharge_waterlevel(
     Some((times, discharge, water_level))
 }
 
-/// `discharge_waterlevel` の時刻終端・流量・水位を更新する。
+/// ハイドログラフ指定文字列（`t0:q0,t1:q1,...` または `t0:q0:wl0,...`）を配列へパースする。
+fn parse_hydrograph_spec(spec: &str) -> Result<(Vec<f64>, Vec<f64>, Option<Vec<f64>>)> {
+    let entries: Vec<&str> = spec
+        .split([',', ';'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if entries.len() < 2 {
+        return Err(anyhow!(
+            "hydrograph は 't0:q0,t1:q1,...' 形式で 2 点以上指定してください: {spec}"
+        ));
+    }
+
+    let mut times = Vec::with_capacity(entries.len());
+    let mut discharges = Vec::with_capacity(entries.len());
+    let mut water_levels: Vec<Option<f64>> = Vec::with_capacity(entries.len());
+    let mut has_any_wl = false;
+
+    for entry in entries {
+        let parts: Vec<&str> = entry.split(':').map(str::trim).collect();
+        if parts.len() != 2 && parts.len() != 3 {
+            return Err(anyhow!(
+                "hydrograph の各点は '時刻:流量' または '時刻:流量:水位' で指定してください: {entry}"
+            ));
+        }
+        let t = parts[0]
+            .parse::<f64>()
+            .with_context(|| format!("hydrograph の時刻が不正です: {}", parts[0]))?;
+        let q = parts[1]
+            .parse::<f64>()
+            .with_context(|| format!("hydrograph の流量が不正です: {}", parts[1]))?;
+        if let Some(&prev_t) = times.last() {
+            if t < prev_t {
+                return Err(anyhow!(
+                    "hydrograph の時刻は昇順に指定してください: {prev_t} -> {t}"
+                ));
+            }
+        }
+        let wl = if parts.len() == 3 && !parts[2].is_empty() {
+            has_any_wl = true;
+            Some(
+                parts[2]
+                    .parse::<f64>()
+                    .with_context(|| format!("hydrograph の水位が不正です: {}", parts[2]))?,
+            )
+        } else {
+            None
+        };
+        times.push(t);
+        discharges.push(q);
+        water_levels.push(wl);
+    }
+
+    let wl_vec = if has_any_wl {
+        Some(water_levels.into_iter().map(|w| w.unwrap_or(0.0)).collect())
+    } else {
+        None
+    };
+
+    Ok((times, discharges, wl_vec))
+}
+
+/// `discharge_waterlevel` の時刻終端・流量・水位・非定常ハイドログラフを更新する。
 fn update_discharge_waterlevel(
     file: &IricFile<'_>,
     etime: Option<f64>,
     discharge: Option<f64>,
     water_level: Option<f64>,
+    hydrograph: Option<&str>,
 ) -> Result<BTreeMap<String, CondValue>> {
     let (mut times, mut q_arr, mut wl_arr) = match read_discharge_waterlevel(file) {
         Some((t, q, wl)) => {
@@ -357,6 +424,19 @@ fn update_discharge_waterlevel(
     };
 
     let mut updated = BTreeMap::new();
+    if let Some(spec) = hydrograph {
+        let (h_times, h_q, h_wl_opt) = parse_hydrograph_spec(spec)?;
+        let default_wl = wl_arr.first().copied().unwrap_or(0.0);
+        let n = h_times.len();
+        times = h_times;
+        q_arr = h_q;
+        wl_arr = h_wl_opt.unwrap_or_else(|| vec![water_level.unwrap_or(default_wl); n]);
+        updated.insert("hydrograph".to_string(), CondValue::Str(spec.to_string()));
+        if let Some(&end_t) = times.last() {
+            updated.insert("etime".to_string(), CondValue::Real(end_t));
+        }
+    }
+
     if let Some(new_etime) = etime {
         if new_etime <= 0.0 {
             return Err(anyhow!("etime は正の値を指定してください: {new_etime}"));
@@ -645,8 +725,39 @@ pub fn create_sample_case(
         write_calc_condition(&file, key, val, vtype)?;
     }
 
+    let hydro_spec = overrides.get("hydrograph").map(ToString::to_string);
+
     for (key, item) in &schema.calculation_conditions {
         if item.condition_type == "functional" {
+            if key == "discharge_waterlevel" {
+                if let Some(spec) = &hydro_spec {
+                    let (mut h_times, h_q, h_wl_opt) = parse_hydrograph_spec(spec)?;
+                    if let Some(explicit_etime) = overrides.get("etime").and_then(CondValue::as_f64)
+                    {
+                        let orig_end = h_times.last().copied().unwrap_or(0.0);
+                        if orig_end > 0.0 {
+                            let scale = explicit_etime / orig_end;
+                            for t in &mut h_times {
+                                *t *= scale;
+                            }
+                        }
+                    }
+                    let n = h_times.len();
+                    let h_wl = h_wl_opt.unwrap_or_else(|| vec![water_level_val; n]);
+                    file.write_functional_with_name(key, "time", &h_times)?;
+                    file.write_functional_with_name(key, "discharge", &h_q)?;
+                    file.write_functional_with_name(key, "water_level", &h_wl)?;
+                    conditions.insert("hydrograph".to_string(), CondValue::Str(spec.clone()));
+                    if let Some(&end_t) = h_times.last() {
+                        conditions.insert("etime".to_string(), CondValue::Real(end_t));
+                    }
+                    if let Some(&q0) = h_q.first() {
+                        conditions.insert("discharge".to_string(), CondValue::Real(q0));
+                    }
+                    conditions.insert("water_level".to_string(), CondValue::Real(water_level_val));
+                    continue;
+                }
+            }
             write_functional_default(
                 &file,
                 key,
@@ -676,9 +787,15 @@ pub fn create_sample_case(
     file.close()?;
 
     if schema.calculation_conditions.contains_key("discharge_waterlevel") {
-        conditions.insert("etime".to_string(), CondValue::Real(etime_val));
-        conditions.insert("discharge".to_string(), CondValue::Real(discharge_val));
-        conditions.insert("water_level".to_string(), CondValue::Real(water_level_val));
+        conditions
+            .entry("etime".to_string())
+            .or_insert(CondValue::Real(etime_val));
+        conditions
+            .entry("discharge".to_string())
+            .or_insert(CondValue::Real(discharge_val));
+        conditions
+            .entry("water_level".to_string())
+            .or_insert(CondValue::Real(water_level_val));
     }
 
     Ok(InitCaseReport {
@@ -726,11 +843,19 @@ pub fn read_conditions(
         if let Some(&end_t) = times.last() {
             hydro_map.insert("etime".to_string(), CondValue::Real(end_t));
         }
-        if let Some(q) = q_opt.and_then(|v| v.first().copied()) {
+        if let Some(q) = q_opt.as_ref().and_then(|v| v.first().copied()) {
             hydro_map.insert("discharge".to_string(), CondValue::Real(q));
         }
-        if let Some(wl) = wl_opt.and_then(|v| v.first().copied()) {
+        if let Some(wl) = wl_opt.as_ref().and_then(|v| v.first().copied()) {
             hydro_map.insert("water_level".to_string(), CondValue::Real(wl));
+        }
+        if let Some(q_vec) = &q_opt {
+            let series: Vec<String> = times
+                .iter()
+                .zip(q_vec.iter())
+                .map(|(t, q)| format!("{t}:{q}"))
+                .collect();
+            hydro_map.insert("hydrograph".to_string(), CondValue::Str(series.join(",")));
         }
     }
 
@@ -804,6 +929,7 @@ pub fn update_conditions(
     let mut hydro_etime = None;
     let mut hydro_discharge = None;
     let mut hydro_wl = None;
+    let mut hydro_spec: Option<String> = None;
 
     for (key, raw_val) in updates {
         let item = schema
@@ -816,6 +942,10 @@ pub fn update_conditions(
 
         if !is_const && VIRTUAL_HYDRO_KEYS.contains(&key.as_str()) && (has_hydro || schema_has_hydro)
         {
+            if key == "hydrograph" {
+                hydro_spec = Some(raw_val.to_string());
+                continue;
+            }
             let v = raw_val
                 .as_f64()
                 .ok_or_else(|| anyhow!("{key} には数値を指定してください: {raw_val}"))?;
@@ -834,9 +964,18 @@ pub fn update_conditions(
         applied.insert(key.clone(), coerced);
     }
 
-    if hydro_etime.is_some() || hydro_discharge.is_some() || hydro_wl.is_some() {
-        let hydro_applied =
-            update_discharge_waterlevel(&file, hydro_etime, hydro_discharge, hydro_wl)?;
+    if hydro_etime.is_some()
+        || hydro_discharge.is_some()
+        || hydro_wl.is_some()
+        || hydro_spec.is_some()
+    {
+        let hydro_applied = update_discharge_waterlevel(
+            &file,
+            hydro_etime,
+            hydro_discharge,
+            hydro_wl,
+            hydro_spec.as_deref(),
+        )?;
         applied.extend(hydro_applied);
     }
     file.close()?;

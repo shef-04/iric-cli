@@ -29,8 +29,15 @@ Rust 製単一バイナリ `iric-cli.exe` を使用して、GUI (`prepost-gui`) 
 3. **計算条件の書き換え (`cond-set`)**
    ```powershell
    iric-cli.exe cond-set work\Case1.cgn --solver Nays2DH --set discharge=0.4 --set etime=80.0 --json
+   # 非定常洪水ハイドログラフ（t0:q0,t1:q1,... 形式）を指定する場合
+   iric-cli.exe cond-set work\Case1.cgn --solver Nays2DH --set "hydrograph=0:0.2,20:1.6,40:0.6,60:0.2" --json
    ```
-   `--solver` を指定すると `definition.xml` に基づいて `integer` / `real` / `string` の型を正確に保ったまま書き込めます（`Nays2DH` の場合は `etime` / `discharge` / `water_level` を `discharge_waterlevel` に透過反映します）。
+   `--solver` を指定すると `definition.xml` に基づいて `integer` / `real` / `string` の型を正確に保ったまま書き込めます（`Nays2DH` の場合は `etime` / `discharge` / `water_level` / `hydrograph` を `discharge_waterlevel` に透過反映します）。
+
+### `Nays2DH` 実務解析でよく使う計算条件キー
+* **ソルバー・河床変動**: `edition` (`0`=Standard, `1`=+Advanced), `j_qbs` (`0`=無効, `1`=河床変動有効), `ster` (河床変動開始時刻 [s]), `j_bedload` (`0`=M.P.M.式, `1`=芦田・道上式), `diam` (一様河床材料粒径 [mm])
+* **境界条件**: `j_wl` (`0`=一定水位 `h_down`, `1`=等流, `2`=時系列, `3`=自由流出), `h_down` (下流一定水位 [m]), `hydrograph` (`t0:q0,t1:q1,...` または `t0:q0:wl0,...`)
+* **時間・出力制御**: `dt` (計算時間刻み [s]), `tuk` (出力間隔 [s]), `t_out_start` (出力開始時刻 [s]), `etime` (終了時刻 [s])
 
 4. **長期間計算の事前所要時間見積もり (`estimate`)**
    ```powershell
@@ -50,12 +57,17 @@ Rust 製単一バイナリ `iric-cli.exe` を使用して、GUI (`prepost-gui`) 
 
 6. **計算結果の抽出・評価 (`result`)**
    ```powershell
+   # 最終ステップの統計サマリ（Depth(m), Velocity(ms-1)X, ElevationChange(m), ShieldsNumber 等）
    iric-cli.exe result work\Case1.cgn --json
+   # 時系列で特定ステップを確認する場合（--step 1 .. solution_count）
+   iric-cli.exe result work\Case1.cgn --step 2 --json
    ```
-   出力される `solution_count`、`step`、`time`、`variables`（`Depth` / `Depth(m)`、`VelocityX` / `Velocity(ms-1)X` 等）の `min` / `max` / `mean` を評価し、必要に応じてステップ 3 へ戻って条件を再調整する。
+   出力される `solution_count`、`step`、`time`、`variables`（`Depth(m)`、`ElevationChange(m)`、`ShieldsNumber`、`Velocity(ms-1)X` 等）の `min` / `max` / `mean` を評価し、必要に応じてステップ 3 へ戻って条件を再調整する。
 
 ## 注意事項とベストプラクティス
 
+* **`--iric-root` は既定のままでよい**: `iRIC_v4` が標準位置 (`%USERPROFILE%\iRIC_v4`) にある場合は `--iric-root .` のようにカレントフォルダを指定しないこと（`iriclib.dll` のロードが失敗します）。
+
 * **Python インタープリタの解決順**: Python 製ソルバー実行時は `--python` 引数 > 環境変数 `IRIC_PYTHON` > `~/iRIC_v4/Miniconda3/envs/iric/python.exe` > `PATH` 上の `python.exe` の優先順で解決されます。
 * **作業ディレクトリの扱い**: ソルバーが `Case1.cgn` をカレントディレクトリ前提で扱うため、`run` コマンドは常に対象 CGNS ファイルと同じディレクトリを `cwd` として起動します。
-* **破壊的変更の回避**: 既存の元データを直接上書きせず、パラメータ探索時はケースごとにファイルやフォルダを複製したうえで `cond-set` / `run` を実行してください。
+* **破壊的変更・過去結果混入の回避**: 既存の元データを直接上書きせず、パラメータ探索や複数シナリオ分岐を行う際は**計算実行前（`init-case` 直後または結果未格納）のベース CGNS ファイル**をシナリオ別フォルダへ複製したうえで `cond-set` / `run` を実行してください（計算済み CGNS を流用するとソルバーによって過去ステップへ結果が追記されることがあります）。

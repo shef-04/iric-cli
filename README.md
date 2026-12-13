@@ -58,9 +58,10 @@ iric-cli.exe solvers
 iric-cli.exe init-case examples\nays2dh\Case1.cgn --solver Nays2DH --ni 101 --nj 25 --length 100.0 --width 10.0 --slope 0.002 --set dt=0.005 --set tuk=20.0 --set t_out_start=0.0 --set etime=80.0 --set discharge=0.4
 iric-cli.exe inspect examples\nays2dh\Case1.cgn
 
-# 4. 計算条件の確認・書き換え
+# 4. 計算条件の確認・書き換え（非定常ハイドログラフも透過指定可）
 iric-cli.exe cond-get examples\nays2dh\Case1.cgn --solver Nays2DH --key etime --key discharge --key dt --key tuk
 iric-cli.exe cond-set examples\nays2dh\Case1.cgn --solver Nays2DH --set discharge=0.4
+iric-cli.exe cond-set work\flood.cgn --solver Nays2DH --set "hydrograph=0:0.2,20:1.6,40:0.6,60:0.2"
 
 # 5. 計算時間の事前試算（静的試算＋2点ショートラン実測外挿）
 iric-cli.exe estimate Nays2DH examples\nays2dh\Case1.cgn --dry-steps 400
@@ -94,15 +95,17 @@ iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --python C:\path\to\python
 iric-cli/
 ├── .github/
 │   └── workflows/
+│       ├── pages.yml        # main プッシュ時の GitHub Pages 自動デプロイ
 │       └── release.yml      # v* タグプッシュ時のポータブル版自動リリース
 ├── Cargo.toml               # Rust クレート定義 & リリース最適化設定
 ├── Cargo.lock
 ├── README.md
 ├── docs/
 │   ├── architecture.md       # iRIC v4 内部調査結果と Rust FFI 設計
-│   ├── benchmark-protocol.md # AI エージェント・モデル比較実験プロトコル (Lv.1-3)
+│   ├── benchmark-protocol.md # AI エージェント・モデル比較実験プロトコル & 実測スコア (Lv.1-4)
 │   └── roadmap.md            # ロードマップ・OSS コントリビューション計画
-├── site/                     # GitHub Pages (Showcase + 詳細マニュアル)
+├── site/                     # GitHub Pages (Showcase + 詳細マニュアル + キャプチャ)
+│   ├── assets/captures/      # Chrome ヘッドレス自動撮影レポート画像
 │   ├── index.html
 │   ├── styles.css
 │   ├── app.js

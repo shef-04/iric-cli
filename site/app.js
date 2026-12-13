@@ -9,7 +9,49 @@ document.addEventListener("DOMContentLoaded", () => {
   initCopyButtons();
   initTabGroups();
   initSidebarSpy();
+  initCaptureMode();
 });
+
+/**
+ * URL クエリパラメータ（?capture=セクションID&tabs=グループ:タブ,...）に応じて、
+ * 自動スクリーンショット撮影用に表示状態とスクロール位置を初期化する。
+ */
+function initCaptureMode() {
+  const params = new URLSearchParams(window.location.search);
+  const tabsParam = params.get("tabs");
+  if (tabsParam) {
+    tabsParam.split(",").forEach((pair) => {
+      const [groupName, targetId] = pair.split(":");
+      if (!groupName || !targetId) return;
+      const container = document.querySelector(`[data-tab-group="${groupName}"]`);
+      if (!container) return;
+      const btn = container.querySelector(`.tab-btn[data-tab-target="${targetId}"]`);
+      if (btn) btn.click();
+    });
+  }
+
+  const captureId = params.get("capture");
+  if (!captureId) return;
+
+  // 画面外セクションの遅延ペイントを避けるため、対象セクション以外を非表示にして最上部 (y=0) に単独描画する
+  const targetEl = document.getElementById(captureId);
+  if (!targetEl) return;
+
+  const header = document.querySelector(".site-header");
+  const footer = document.querySelector(".site-footer");
+  if (header) header.style.display = "none";
+  if (footer) footer.style.display = "none";
+
+  document.querySelectorAll("main > section").forEach((sec) => {
+    if (sec.id !== captureId) {
+      sec.style.display = "none";
+    } else {
+      sec.style.paddingTop = "34px";
+      sec.style.paddingBottom = "34px";
+      sec.style.borderBottom = "none";
+    }
+  });
+}
 
 /**
  * すべての `.copy-btn` に対して、対象コードブロックの内容コピー処理を設定する。

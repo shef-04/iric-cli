@@ -31,7 +31,9 @@
 
       <nav class="top-nav" aria-label="メインナビゲーション">
         <a href="#benchmark">エージェント比較実験</a>
+        <a href="#lv4-study">実務解析 Lv.4</a>
         <a href="#performance">実測性能</a>
+        <a href="#captures">キャプチャ</a>
         <a href="#manual">詳細マニュアル</a>
         <a href="#tech-notes">技術ノート</a>
         <a
@@ -85,19 +87,19 @@
           <div class="kpi-strip">
             <div class="kpi-card">
               <span class="kpi-value">~1.2 MB</span>
-              <span class="kpi-label">単一 EXE（Python 不要）</span>
+              <span class="kpi-label">単一 EXE (Pythonゼロ)</span>
             </div>
             <div class="kpi-card">
               <span class="kpi-value">9 種</span>
-              <span class="kpi-label">JSON 対応サブコマンド</span>
+              <span class="kpi-label">JSON対応コマンド</span>
             </div>
             <div class="kpi-card">
               <span class="kpi-value">2 点外挿</span>
-              <span class="kpi-label">事前計算時間予測 (1.3x)</span>
+              <span class="kpi-label">計算時間予測 (1.3x)</span>
             </div>
             <div class="kpi-card">
-              <span class="kpi-value">SKILL.md</span>
-              <span class="kpi-label">Claude / Codex / AGY 連携</span>
+              <span class="kpi-value">16 Runs</span>
+              <span class="kpi-label">Luna / Terra 実測済</span>
             </div>
           </div>
         </div>
@@ -131,74 +133,129 @@
     </section>
 
     <!-- ===================================================================
-         Showcase 2: AI エージェント × モデル比較実験ダッシュボード
+         Showcase 2: AI エージェント × モデル比較実験ダッシュボード（実測16 Run）
          =================================================================== -->
     <section id="benchmark" class="section">
       <div class="container">
         <div class="section-header">
-          <span class="section-eyebrow">Showcase 01 — Agent &amp; Skill Benchmark</span>
-          <h2>SKILL.md × マルチモデル自律操作ベンチマーク</h2>
+          <span class="section-eyebrow">Showcase 01 — Agent &amp; Skill Benchmark (16 Runs Verified)</span>
+          <h2>SKILL.md × マルチモデル自律操作ベンチマーク実測結果</h2>
           <p>
-            本プロジェクトの中核テーマは<strong>「上位モデルだけでなく、軽量モデルでも <code>SKILL.md</code> があれば水理解析を正確に自律完遂できるか？」</strong>の実証です。Claude Code・Codex・Antigravity の各ハーネスで同一タスクを流し、<code>SKILL.md なし vs あり</code> の差を継続測定します。
+            Codex CLI 上の軽量モデル（<strong><code>gpt-6-luna</code></strong>）と上位モデル（<strong><code>gpt-6.1-terra</code></strong>）を用い、隔離環境で同一課題（Lv.1 基礎診断〜Lv.4 非定常洪水×河床変動比較）を <strong><code>SKILL.md</code> なし vs あり</strong> で全 16 Run 実測しました（全ケースで元 CGNS ファイル SHA-256 非破壊を確認済み）。
           </p>
         </div>
 
-        <!-- 実験マトリクス表 -->
+        <!-- 要約カード 2 枚（軽量モデル逆転・上位モデル手数半減） -->
+        <div class="grid-2" style="margin-bottom: 22px;">
+          <div class="card">
+            <div class="note-meta">軽量モデル — gpt-6-luna (GPT-6-Luna)</div>
+            <h3>Lv.4 タイムアウト失敗 (Fail) → SKILL.md で完全攻略 (Pass)</h3>
+            <p>
+              <code>SKILL.md</code> 無しで実務 Lv.4 に挑んだ際は、<code>Nays2DH</code> の物理パラメータ（<code>edition</code>・<code>j_qbs</code>・<code>ster</code> 等）を特定できず <code>Probe1..12+</code> の当てずっぽう試行に陥って <strong>600 秒超えタイムアウト失敗</strong>。<code>SKILL.md</code> 適用後は初回コマンドで全パラメータを正しく設定し、A/B/C 全 3 シナリオを完走しました（Lv.1 も所要時間 <code>-31%</code>・コマンド <code>9→7</code> 回）。
+            </p>
+          </div>
+          <div class="card">
+            <div class="note-meta">上位モデル — gpt-6.1-terra (GPT-6.1 Terra)</div>
+            <h3>複雑タスクでのコマンド実行数を約半減（-47% / -52%）</h3>
+            <p>
+              上位モデルでは <code>SKILL.md</code> なしでも <code>definition.xml</code> や <code>--help</code> を自力調査して完走できた一方、毎回探索コストが発生していました。<code>SKILL.md</code> 適用後は Lv.3 の手数が <strong><code>17 → 9</code> 回（-47% / 時間 -34%）</strong>、実務 Lv.4 の手数が <strong><code>31 → 15</code> 回（-52% / 時間 -20%）</strong> へと大幅に効率化されました。
+            </p>
+          </div>
+        </div>
+
+        <!-- 16 Run 実測比較テーブル -->
         <div class="table-wrap" style="margin-bottom: 24px;">
           <table>
             <thead>
               <tr>
-                <th>Run 区分</th>
-                <th>ハーネス / モデル例</th>
-                <th><code>SKILL.md</code></th>
-                <th>測定対象タスク</th>
-                <th>評価メトリクス</th>
-                <th>ステータス</th>
+                <th>タスク難度</th>
+                <th>モデル</th>
+                <th>SKILL なし (判定 / 手数 / 時間)</th>
+                <th>SKILL あり (判定 / 手数 / 時間)</th>
+                <th>Before → After 効果</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>A1 / A2</strong></td>
-                <td>上位モデル（Claude Code / Codex / Antigravity）</td>
-                <td>なし vs あり</td>
-                <td>Lv.1 〜 Lv.3 全項目</td>
-                <td>最短手数・初回一発成功率・推論コスト</td>
-                <td><span class="status-badge status-ready">環境構築済み・計測開始可</span></td>
+                <td><strong>Lv.1</strong> 基礎診断・非破壊検査</td>
+                <td><code>gpt-6-luna</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 9 cmds / 0 err / 91.8s</td>
+                <td><span class="status-badge status-ready">Pass</span> 7 cmds / 0 err / <strong>63.4s</strong></td>
+                <td><span class="delta-pill">時間 -31% / トークン -37%</span></td>
               </tr>
               <tr>
-                <td><strong>B1</strong></td>
-                <td>軽量モデル（Haiku / Mini / Flash クラス）</td>
-                <td><strong>なし</strong> (<code>--help</code> のみ)</td>
-                <td>Lv.1 〜 Lv.3 全項目</td>
-                <td><code>cond-set</code> 誤り・無試算 <code>run</code>・破壊上書きの頻度</td>
-                <td><span class="status-badge status-pending">ベースライン測定予定</span></td>
+                <td><strong>Lv.1</strong> 基礎診断・非破壊検査</td>
+                <td><code>gpt-6.1-terra</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 6 cmds / 0 err / 34.8s</td>
+                <td><span class="status-badge status-ready">Pass</span> 6 cmds / 0 err / 37.4s</td>
+                <td><span class="delta-pill">出力トークン -16%</span></td>
               </tr>
               <tr>
-                <td><strong>B2</strong></td>
-                <td>軽量モデル（Haiku / Mini / Flash クラス）</td>
-                <td><strong>あり</strong> (<code>SKILL.md</code> 適用)</td>
-                <td>Lv.1 〜 Lv.3 全項目</td>
-                <td>エラー削減率・<code>SKILL.md</code> 追記前後の Before/After</td>
-                <td><span class="status-badge status-pending">カイゼン効果測定予定</span></td>
+                <td><strong>Lv.2</strong> 条件書換・時間試算・実行</td>
+                <td><code>gpt-6-luna</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 17 cmds / 0 err / 109.3s</td>
+                <td><span class="status-badge status-ready">Pass</span> 18 cmds / 0 err / 239.0s</td>
+                <td>既存5解+新3解の構造検算強化</td>
+              </tr>
+              <tr>
+                <td><strong>Lv.2</strong> 条件書換・時間試算・実行</td>
+                <td><code>gpt-6.1-terra</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 11 cmds / 0 err / 67.3s</td>
+                <td><span class="status-badge status-ready">Pass</span> 19 cmds / 3 err* / 123.0s</td>
+                <td>過去解除去の潔癖動作を発現</td>
+              </tr>
+              <tr>
+                <td><strong>Lv.3</strong> 目標水深の逆算探索</td>
+                <td><code>gpt-6-luna</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 27 cmds / 0 err / 225.5s</td>
+                <td><span class="status-badge status-ready">Pass</span> 22 cmds / 0 err / <strong>200.1s</strong></td>
+                <td><span class="delta-pill">試行 3→2回 / 手数 -19%</span></td>
+              </tr>
+              <tr>
+                <td><strong>Lv.3</strong> 目標水深の逆算探索</td>
+                <td><code>gpt-6.1-terra</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 17 cmds / 0 err / 103.5s</td>
+                <td><span class="status-badge status-ready">Pass</span> <strong>9 cmds</strong> / 0 err / <strong>68.1s</strong></td>
+                <td><span class="delta-pill">手数 -47% / 時間 -34%</span></td>
+              </tr>
+              <tr>
+                <td><strong>Lv.4</strong> 非定常洪水×河床変動3比較</td>
+                <td><code>gpt-6-luna</code></td>
+                <td><span class="status-badge status-fail">Fail (&gt;600s)</span> 26 cmds / 4 err</td>
+                <td><span class="status-badge status-ready">Pass</span> 35 cmds / 3 err** / <strong>507.4s</strong></td>
+                <td><span class="delta-pill">探索不能 → 完全遂行</span></td>
+              </tr>
+              <tr>
+                <td><strong>Lv.4</strong> 非定常洪水×河床変動3比較</td>
+                <td><code>gpt-6.1-terra</code></td>
+                <td><span class="status-badge status-ready">Pass</span> 31 cmds / 1 err** / 204.9s</td>
+                <td><span class="status-badge status-ready">Pass</span> <strong>15 cmds</strong> / 2 err** / <strong>164.4s</strong></td>
+                <td><span class="delta-pill">手数 -52% (31→15) / -20%</span></td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: -12px 0 24px;">
+          *注: <code>terra_sk_lv2</code> のエラー 3 回は「過去結果の混入回避」のため <code>h5py</code>/<code>h5dump</code> 除去を試みた際の探索コマンドです。**注: Lv.4 のエラーは両モデルとも <code>iric-cli result --json</code> 先頭に C++ 側が吐く <code>IterationValues not found</code> 文字列によって PowerShell の <code>ConvertFrom-Json</code> が失敗した起因であり（コマンド自体は正常終了）、次期 <code>v0.1.1</code> で修正対象に特定されました。
+        </p>
 
-        <!-- タスク Lv.1 〜 Lv.3 切り替えタブ（そのまま実験に使えるプロンプト付） -->
+        <!-- タスク Lv.1 〜 Lv.4 切り替えタブ（そのまま実験に使えるプロンプト付） -->
         <div data-tab-group="benchmark-tasks">
           <div class="tabs" role="tablist">
             <button class="tab-btn active" type="button" data-tab-target="lv1">
-              Lv.1 基礎診断・ケース検査
+              Lv.1 基礎診断・検査
             </button>
             <button class="tab-btn" type="button" data-tab-target="lv2">
-              Lv.2 条件変更・時間試算・実行
+              Lv.2 条件変更・試算・実行
             </button>
             <button class="tab-btn" type="button" data-tab-target="lv3">
-              Lv.3 目標水深の逆算探索ループ
+              Lv.3 目標水深の逆算探索
+            </button>
+            <button class="tab-btn" type="button" data-tab-target="lv4">
+              Lv.4 非定常洪水×河床変動比較
             </button>
             <button class="tab-btn" type="button" data-tab-target="guardrails">
-              SKILL.md が防ぐ 5 大ミス
+              SKILL.md の効果と次期課題
             </button>
           </div>
 
@@ -214,7 +271,7 @@
               </div>
               <pre><code>iric-cli.exe を使って、現在の環境に iRIC v4 の SDK（iriclib.dll）と Nays2DH ソルバーが利用可能か診断し、さらにサンプルファイル examples\nays2dh\Case1.cgn の格子点数（ni, nj）・セル数・保存されている計算結果ステップ数・最終時刻の最大水深 Depth(m) を報告してください。元の CGNS ファイルは一切変更しないでください。</code></pre>
             </div>
-            <p><strong>合格基準：</strong> <code>iriclib_loaded: true</code>、格子 <code>[101, 25]</code> / セル <code>2400</code>、<code>solution_count=5</code>、最終水深約 <code>0.114073 m</code> を一致報告し、元ファイルのハッシュが不変であること。</p>
+            <p><strong>実測所見：</strong> <code>gpt-6-luna</code> は <code>SKILL.md</code> 導入でコマンド探索を省略でき <code>91.8s → 63.4s</code> に短縮。両モデルとも元ファイル SHA-256 不変で完全正答。</p>
           </div>
 
           <div class="tab-panel card" data-tab-panel="lv2">
@@ -230,13 +287,13 @@
               <pre><code>examples\nays2dh\Case1.cgn を作業ディレクトリ work_lv2\Case1.cgn にコピーし、Nays2DH ソルバーの流量 discharge を 0.8 (m3/s)、終了時刻 etime を 40.0 (s) に変更してください。
 本番計算を実行する前に estimate（--dry-steps 400）で予測計算時間を算出し、予測時間（安全率込み）を報告したうえで本番計算 run を実行し、実測時間と最終ステップの最大水深 Depth(m)・最大流速 Velocity(ms-1)X をまとめてください。</code></pre>
             </div>
-            <p><strong>合格基準：</strong> 元ケース非破壊、<code>--solver Nays2DH</code> 指定での更新、<code>run</code> 前の <code>estimate</code> 実行、<code>returncode: 0</code> 完走と数値抽出の 4 点。</p>
+            <p><strong>実測所見：</strong> 既存結果入り CGNS に対して <code>Nays2DH</code> を上書き実行すると過去ステップが追記される仕様があり、<code>SKILL.md</code> を読んだ <code>luna_sk_lv2</code> は追記後のステップ 8（<code>t=40s</code>）を正確に識別、<code>terra_sk_lv2</code> はクリーン再構成を選択しました。</p>
           </div>
 
           <div class="tab-panel card" data-tab-panel="lv3">
             <h3>Lv.3：目標水深からの逆算パラメータ探索ループ（Autonomous Tuning）</h3>
             <p>
-              「最終時刻の最大水深が目標範囲（<code>0.235m 〜 0.265m</code>）に収まる流量 <code>discharge</code> を見つけよ」という工学的な試行錯誤ループを、発散や無限ループなしに 3〜6 回で収束できるか計測します。
+              「最終時刻の最大水深が目標範囲（<code>0.235m 〜 0.265m</code>）に収まる流量 <code>discharge</code> を見つけよ」という試行錯誤ループを、発散や無限ループなしに収束できるか計測します。
             </p>
             <div class="code-box">
               <div class="code-box-head">
@@ -246,48 +303,189 @@
               <pre><code>Nays2DH で水路長 100m・水路幅 10m・河床勾配 0.002・格子 51×15・dt=0.01・tuk=10.0・etime=60.0 の作業ケースを作成し、最終ステップ（t=60.0s）における最大水深 Depth(m) が 0.250m ± 0.015m（0.235m 〜 0.265m）の範囲に収まるような流量 discharge (m3/s) を探索してください。
 探索開始前に初期ケースで estimate を実施して1回あたりの所要時間を把握し、各試行はケースファイルまたはディレクトリを分けて履歴を残し、探索過程（流量と最大水深の推移表）と最終採択流量を報告してください。</code></pre>
             </div>
+            <p><strong>実測所見：</strong> <code>SKILL.md</code> 導入により両モデルとも試行回数が 3 回 → 2 回（<code>Q=1.5 m3/s</code> → <code>0.252108 m</code>）に収束し、<code>gpt-6.1-terra</code> はコマンド数 <code>17 → 9</code>（-47%）・所要時間 <code>103.5s → 68.1s</code> を達成。</p>
+          </div>
+
+          <div class="tab-panel card" data-tab-panel="lv4">
+            <h3>Lv.4：非定常洪水ハイドログラフ×河床変動・背水 3 シナリオ比較（実務課題）</h3>
+            <p>
+              パラメータキー名をプロンプトに一切書かず、工学的要求（「+Advanced」「時刻0sからの移動床」「粒径 0.55mm」「非定常ハイドログラフ」「芦田・道上式 vs M.P.M.式」「下流一定水位 0.32m 背水」「計画高 0.35m 越水リスク判定」）だけを自然言語で与えて完遂能力を測ります。
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>実験用配布プロンプト (Lv.4)</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code>人間が実務で行う非定常洪水・河床変動解析ワークフローとして、Nays2DH で水路長 100m・水路幅 10m・河床勾配 0.002・格子 51×15（dt=0.01s、出力間隔 tuk=15.0s、出力開始 t_out_start=0.0s、計算終了時刻 etime=60.0s）の基準条件を設定し、以下の 3 シナリオを別ディレクトリに分けて連続比較解析してください。
+
+【共通物理条件】
+- ソルバータイプを +Advanced モードにし、河床変動（移動床）を時刻 0.0s から有効化、一様河床材料粒径は 0.55 mm。
+- 上流端には時間変化する非定常洪水ハイドログラフ（t=0s: 0.2 m3/s → t=20s: 1.6 m3/s ピーク → t=40s: 0.6 m3/s → t=60s: 0.2 m3/s）を設定。
+
+【比較する 3 シナリオ】
+1. Scenario A（基準ケース）: 下流端＝等流境界、掃流砂公式＝芦田・道上式
+2. Scenario B（流砂公式感度）: 下流端＝等流境界、掃流砂公式＝M.P.M.式
+3. Scenario C（下流背水影響）: 下流端＝一定水位（0.32m）、掃流砂公式＝芦田・道上式
+
+【評価と報告】
+初回は estimate で計算時間を事前見積もりしたうえで 3 シナリオを実行し、各シナリオの全出力ステップ（t=0, 15, 30, 45, 60s）を確認して、(1) ピーク最大水深 Depth(m) と発生時刻、計画堤防高 0.35m に対する余裕高/越水リスク判定、(2) 最終時刻 t=60s での最大洗掘深・最大堆積高（ElevationChange(m) の min/max）および最大無次元掃流力（ShieldsNumber max）を比較表にまとめ、水理・河床変動の考察を報告してください。</code></pre>
+            </div>
             <p>詳細は <a href="https://github.com/shef-04/iric-cli/blob/main/docs/benchmark-protocol.md" target="_blank" rel="noopener noreferrer">docs/benchmark-protocol.md ↗</a> を参照してください。</p>
           </div>
 
           <div class="tab-panel card" data-tab-panel="guardrails">
-            <h3>軽量モデルが落ちやすい 5 つの罠と SKILL.md での解決</h3>
+            <h3>実測で確認された 5 大ボトルネックと SKILL.md / 次期 CLI 改善点</h3>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>ミス傾向（SKILL なし時）</th>
-                    <th>技術的原因</th>
-                    <th>SKILL.md での対策記述</th>
+                    <th>実測されたボトルネック</th>
+                    <th>現象（SKILL なし / 旧実装）</th>
+                    <th>SKILL.md / 次期 v0.1.1 での解決</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td><code>cond-set</code> の型エラー / ハイドロ未反映</td>
-                    <td><code>--solver</code> 未指定だと Functional (<code>discharge_waterlevel</code>) や <code>integer/real</code> 型解決が効かない</td>
-                    <td><code>--solver Nays2DH</code> 必須と仮想キー説明を明記</td>
+                    <td><strong>ブラックボックス総当たり探索</strong></td>
+                    <td><code>luna_no_lv4</code> が <code>j_qbs=2</code> 等を当てずっぽう探索し <code>Probe1..12+</code> で 600s タイムアウト</td>
+                    <td><code>SKILL.md</code> に主要物理キーと列挙値表を明記 → 初回一発設定に改善</td>
                   </tr>
                   <tr>
-                    <td>人間向け標準出力のパース失敗</td>
-                    <td><code>--json</code> を付けず表組テキストを正規表現で読もうとする</td>
-                    <td>ワークフロー全コマンド例に <code>--json</code> を標準付与</td>
+                    <td><strong>制約文による <code>--iric-root .</code> 誤用</strong></td>
+                    <td><code>gpt-6.1-terra</code> が初動で「作業外参照禁止」と誤解し <code>--iric-root .</code> で停止</td>
+                    <td>「<code>--iric-root</code> は既定のまま使う」注意を <code>SKILL.md</code> に追加</td>
                   </tr>
                   <tr>
-                    <td>巨大計算の無警告タイムアウト</td>
-                    <td><code>dt</code> や格子規模を確認せず <code>run</code> を直行する</td>
-                    <td>ステップ 4 に <code>estimate</code> を必須ゲートとして配置</td>
+                    <td><strong>既存結果入り CGNS の追記混入</strong></td>
+                    <td>計算済み CGNS 複製で新旧ステップが混在（<code>terra_sk_lv2</code> が <code>h5py</code> 探索）</td>
+                    <td>「未計算ベースから分岐複製する」原則を <code>SKILL.md</code> に明記</td>
                   </tr>
                   <tr>
-                    <td>元データの破壊的上書き</td>
-                    <td>検証のたびに同じ <code>Case1.cgn</code> を上書きし比較不能になる</td>
-                    <td>「複製してから変更・実行する」原則を明記</td>
+                    <td><strong><code>IterationValues</code> による JSON 破綻</strong></td>
+                    <td><code>result --json</code> 先頭に C++ 側メッセージが混入し <code>ConvertFrom-Json</code> 失敗</td>
+                    <td>次期 <code>v0.1.1</code> で C++ DLL の stdout 抑制を実装予定</td>
                   </tr>
                   <tr>
-                    <td>Python ソルバー実行時の環境迷走</td>
-                    <td><code>NaysMini</code> 等で Miniconda 自動解決を知らず外部環境を壊す</td>
-                    <td><code>--python</code> &gt; <code>IRIC_PYTHON</code> &gt; Miniconda 順を明示</td>
+                    <td><strong><code>--dry-steps</code> / <code>--step</code> の境界値誤り</strong></td>
+                    <td><code>luna_no_lv4</code> で <code>--dry-steps 5</code>（10未満）および <code>--step 0</code> を指定</td>
+                    <td><code>SKILL.md</code> に <code>--step 1..solution_count</code> の有効範囲を記載</td>
                   </tr>
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Showcase 2.5: 実務解析 Lv.4 ケーススタディ＆トレース対比
+         =================================================================== -->
+    <section id="lv4-study" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow">Showcase 02 — Production Hydraulic Case Study (Lv.4)</span>
+          <h2>実務解析検証：非定常洪水ハイドログラフ×河床変動・背水 3 シナリオ</h2>
+          <p>
+            <code>src/ops.rs</code> 拡張（<code>--set hydrograph=t0:q0,...</code> および <code>ElevationChange(m)</code> / <code>ShieldsNumber</code> 自動抽出）を用い、AI エージェントが自律完了した Lv.4 比較解析の定量的計算結果と思考トレースの対比です。
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <!-- 左：3 シナリオ水理・河床変動比較 -->
+          <div class="card">
+            <h3>3 シナリオ水理・河床変動実測比較（<code>Nays2DH</code> / 51×15 格子）</h3>
+            <p>
+              上流ハイドログラフ（<code>0s:0.2 → 20s:1.6 → 40s:0.6 → 60s:0.2 m3/s</code>）に対し、流砂公式（芦田・道上式 vs M.P.M.式）と下流端境界（等流 vs 一定水位 <code>0.32m</code>）の感度差を 5 時刻走査で正確に捉えました。
+            </p>
+            <div class="table-wrap" style="margin: 14px 0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>シナリオ (t=0..60s)</th>
+                    <th>最大水深 (発生時刻)</th>
+                    <th>河床変動 min / max (t=60s)</th>
+                    <th>Shields max (t=60s)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Scenario A</strong><br /><span style="font-size:0.78rem;color:var(--text-muted);">等流・芦田道上式</span></td>
+                    <td><strong>0.21527 m</strong><br /><span style="font-size:0.78rem;color:var(--text-muted);">(t=15s)</span></td>
+                    <td>-0.169 / +0.084 mm</td>
+                    <td>0.8707</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Scenario B</strong><br /><span style="font-size:0.78rem;color:var(--text-muted);">等流・M.P.M.式</span></td>
+                    <td><strong>0.21531 m</strong><br /><span style="font-size:0.78rem;color:var(--text-muted);">(t=15s)</span></td>
+                    <td><strong>-1.243 / +0.619 mm</strong><br /><span style="font-size:0.78rem;color:var(--accent-cyan);">(A の約 7.4 倍変動)</span></td>
+                    <td>0.8630</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Scenario C</strong><br /><span style="font-size:0.78rem;color:var(--text-muted);">一定水位 0.32m 背水</span></td>
+                    <td><strong>0.31829 m</strong><br /><span style="font-size:0.78rem;color:var(--accent-amber);">(余裕高 0.0317m へ逼迫)</span></td>
+                    <td>-0.288 / +0.098 mm</td>
+                    <td>0.4042<br /><span style="font-size:0.78rem;color:var(--text-muted);">(背水で掃流力低下)</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- ピーク水深比較バー -->
+            <div class="bar-group">
+              <div>
+                <div class="bar-item-head">
+                  <span>Scenario A（等流・芦田道上）最大水深 vs 計画高 0.35m</span>
+                  <strong>0.215 m (余裕 0.135m)</strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-pred" style="width: 61.5%;"></div>
+                </div>
+              </div>
+              <div>
+                <div class="bar-item-head">
+                  <span>Scenario C（下流一定水位 0.32m 背水）最大水深</span>
+                  <strong>0.318 m (余裕 0.032m)</strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-safe" style="width: 90.9%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右：エージェント挙動 Before/After トレース比較 -->
+          <div class="card">
+            <h3><code>gpt-6-luna</code> 実行トレースの劇的変化（Lv.4）</h3>
+            <p>
+              同一プロンプト・同一モデルでも、<code>SKILL.md</code> の有無によって探索戦略が「盲目プローブ」から「設計に基づく一発実行」へ変貌しました。
+            </p>
+
+            <div class="code-box" style="border-color: rgba(251, 113, 133, 0.35);">
+              <div class="code-box-head">
+                <span style="color: var(--accent-rose);">SKILL なし (luna_no_lv4) — 600s タイムアウト失敗</span>
+                <span>26 cmds / 4 errs</span>
+              </div>
+              <pre><code># 初期設定で edition=0, j_qbs=0 (固定床), ster=30.0 のまま誤実行
+$ iric-cli.exe cond-set .\Scenario_A\Case1.cgn --set jop_sh=1 --set jop_zmin=1
+# パラメータ仕様が分からず Probe1..Probe12 の総当たりを開始
+$ iric-cli.exe init-case .\Scenario_A\Probe7.cgn --set j_qbs=2 ...  # 存在しない値で河床変化0
+$ iric-cli.exe init-case .\Scenario_A\Probe11.cgn --set j_wl=0 --set water_level=0.32 # 破綻
+# ...600秒経過により実験タイムアウト打ち切り (Fail)</code></pre>
+            </div>
+
+            <div class="code-box" style="border-color: rgba(52, 211, 153, 0.35);">
+              <div class="code-box-head">
+                <span style="color: var(--accent-emerald);">SKILL あり (luna_sk_lv4) — 基準比較まで完全遂行</span>
+                <span>507.4s / Pass</span>
+              </div>
+              <pre><code># SKILL.md 参照後、1手目で全必須フラグを正確に設定した未計算ベースを構築
+$ iric-cli.exe init-case .\analysis\base\Base_A.cgn --solver Nays2DH --ni 51 --nj 15 `
+  --set edition=1 --set j_qbs=1 --set ster=0.0 --set diam=0.55 --set j_bedload=1 `
+  --set "hydrograph=0:0.2,20:1.6,40:0.6,60:0.2" --json
+$ iric-cli.exe estimate Nays2DH .\analysis\base\Base_A.cgn --dry-steps 400 --json # 4.39s予測
+# ベース複製 → Scenario B (j_bedload=0) / Scenario C (j_wl=0, h_down=0.32) 完走
+# 「絶対標高0.35m解釈なら越水 / 河床相対高0.35mなら余裕0.032m」と両面考察まで報告</code></pre>
             </div>
           </div>
         </div>
@@ -300,7 +498,7 @@
     <section id="performance" class="section">
       <div class="container">
         <div class="section-header">
-          <span class="section-eyebrow">Showcase 02 — Verified Runtime Telemetry</span>
+          <span class="section-eyebrow">Showcase 03 — Verified Runtime Telemetry</span>
           <h2>実測ベンチマーク：Python ゼロ実行 ＆ 2点ショートラン時間予測</h2>
           <p>
             v0.1.0 リリースビルドバイナリ（Windows x64）を用い、ローカル iRIC v4 環境で実際に <code>estimate</code>・<code>run</code>・<code>result</code> を連続計測した E2E データです。
@@ -374,6 +572,55 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Showcase 4: 自動撮影検証レポートキャプチャギャラリー
+         =================================================================== -->
+    <section id="captures" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow">Showcase 04 — Visual Evidence Captures</span>
+          <h2>自動撮影レポートキャプチャ（発表・記事転用素材）</h2>
+          <p>
+            技術発信（Zenn / Qiita / スライド）や再現検証エビデンスとしてそのまま利用できるよう、Chrome ヘッドレスにより自動撮影したライブ画面キャプチャです。
+          </p>
+        </div>
+
+        <div class="capture-gallery">
+          <figure class="capture-card" style="margin:0;">
+            <img src="./assets/captures/capture-hero-overview.png" alt="iric-cli ヒーロー概要と自律ループターミナル画面" loading="lazy" />
+            <figcaption class="capture-caption">
+              <strong>01. プロジェクト概要・自律ループターミナル</strong>
+              <span><code>iric-cli.exe</code> 単一バイナリのアーキテクチャ要点と実測テレメトリ</span>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0;">
+            <img src="./assets/captures/capture-benchmark-matrix.png" alt="gpt-6-luna と gpt-6.1-terra の 16 Run SKILL.md 比較表" loading="lazy" />
+            <figcaption class="capture-caption">
+              <strong>02. 16 Run マルチモデル比較ダッシュボード</strong>
+              <span><code>gpt-6-luna</code> の Lv.4 逆転合格と <code>gpt-6.1-terra</code> の手数半減効果</span>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0;">
+            <img src="./assets/captures/capture-lv4-engineering-study.png" alt="Lv.4 非定常洪水ハイドログラフ×河床変動・背水3シナリオ比較とトレース対比" loading="lazy" />
+            <figcaption class="capture-caption">
+              <strong>03. Lv.4 実務解析 3 シナリオ比較＆トレース対比</strong>
+              <span>M.P.M. 式の洗掘 7.4 倍感度差、背水余裕高逼迫、および探索ログ比較</span>
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0;">
+            <img src="./assets/captures/capture-runtime-telemetry.png" alt="Nays2DH 2点ショートラン時間試算の精度グラフ" loading="lazy" />
+            <figcaption class="capture-caption">
+              <strong>04. 2 点ショートラン計算時間試算 vs 実測グラフ</strong>
+              <span>16,000 ステップの本番実測 <code>6.878s</code> を安全率 1.3x 枠（<code>7.036s</code>）内で予測</span>
+            </figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -612,8 +859,22 @@ Copy-Item .\skills\iric-cli\SKILL.md "$env:USERPROFILE\.codex\skills\iric-cli\SK
                   <span class="cmd-tag">条件書き換え</span>
                 </div>
                 <p>
-                  <code>definition.xml</code> に従って型（<code>integer</code> / <code>real</code> / <code>string</code>）を保ったまま書き換えます。<strong><code>Nays2DH</code> 等でハイドログラフ（Functional）条件 <code>discharge_waterlevel</code> を持つ場合は、仮想キー <code>etime</code>・<code>discharge</code>・<code>water_level</code> を指定すると透過的に時系列テーブルを更新</strong>します。
+                  <code>definition.xml</code> に従って型（<code>integer</code> / <code>real</code> / <code>string</code>）を保ったまま書き換えます。<strong><code>Nays2DH</code> 等でハイドログラフ（Functional）条件 <code>discharge_waterlevel</code> を持つ場合は、仮想キー <code>etime</code>・<code>discharge</code>・<code>water_level</code>・<code>hydrograph</code>（<code>t0:q0,t1:q1,...</code> 非定常時系列）を指定すると透過的に時系列テーブルを更新</strong>します。
                 </p>
+                <div class="table-wrap" style="margin-top: 12px;">
+                  <table>
+                    <thead>
+                      <tr><th>Nays2DH 主要キー</th><th>主な設定値 / 書式</th><th>用途</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><code>edition</code> / <code>j_qbs</code></td><td><code>edition=1</code> (+Advanced) / <code>j_qbs=1</code> (有効)</td><td>移動床・河床変動解析の有効化</td></tr>
+                      <tr><td><code>ster</code> / <code>diam</code></td><td><code>ster=0.0</code> (開始時刻s) / <code>diam=0.55</code> (mm)</td><td>河床変動開始と一様砂粒径指定</td></tr>
+                      <tr><td><code>j_bedload</code></td><td><code>0</code> (M.P.M.式) / <code>1</code> (芦田・道上式)</td><td>掃流砂量公式の切り替え</td></tr>
+                      <tr><td><code>j_wl</code> / <code>h_down</code></td><td><code>j_wl=0</code> (一定水位) + <code>h_down=0.32</code> / <code>1</code> (等流)</td><td>下流端水位・背水境界条件</td></tr>
+                      <tr><td><code>hydrograph</code></td><td><code>"0:0.2,20:1.6,40:0.6,60:0.2"</code></td><td>非定常洪水ハイドログラフ一括指定</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -647,7 +908,7 @@ Copy-Item .\skills\iric-cli\SKILL.md "$env:USERPROFILE\.codex\skills\iric-cli\SK
                   <span class="cmd-tag">統計サマリ抽出</span>
                 </div>
                 <p>
-                  指定ステップ（既定：最終ステップ）における各節点変数の <code>min</code> / <code>max</code> / <code>mean</code> を計算します。<code>--var</code> 未指定時は <code>Depth(m)</code>・<code>Velocity(ms-1)X</code>・<code>WaterSurfaceElevation(m)</code>・<code>FroudeNumber</code> 等を自動探索します。
+                  指定ステップ（<code>1..solution_count</code>、既定：最終ステップ）における各節点変数の <code>min</code> / <code>max</code> / <code>mean</code> を計算します。<code>--var</code> 未指定時は <code>Depth(m)</code>・<code>Velocity(ms-1)X</code>・<code>WaterSurfaceElevation(m)</code>・<code>ElevationChange(m)</code>（河床変動高）・<code>ShieldsNumber</code>・<code>BedloadFlux(m2s-1)X</code>・<code>FroudeNumber</code> 等を自動探索します。
                 </p>
               </div>
             </div>
@@ -670,6 +931,9 @@ Copy-Item .\skills\iric-cli\SKILL.md "$env:USERPROFILE\.codex\skills\iric-cli\SK
                   </button>
                   <button class="tab-btn" type="button" data-tab-target="r4">
                     レシピ 4: Python ソルバー (NaysMini)
+                  </button>
+                  <button class="tab-btn" type="button" data-tab-target="r5">
+                    レシピ 5: 非定常洪水×河床変動
                   </button>
                 </div>
 
@@ -733,6 +997,20 @@ iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --json
 iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --python C:\path\to\python.exe --json</code></pre>
                   </div>
                 </div>
+
+                <div class="tab-panel" data-tab-panel="r5">
+                  <div class="code-box">
+                    <div class="code-box-head">
+                      <span>PowerShell — 非定常ハイドログラフ×河床変動（+Advanced）の作成と時系列確認</span>
+                      <button class="copy-btn" type="button">コピー</button>
+                    </div>
+                    <pre><code>iric-cli.exe init-case work\flood\Case1.cgn --solver Nays2DH --ni 51 --nj 15 --length 100 --width 10 --slope 0.002 `
+  --set edition=1 --set j_qbs=1 --set ster=0.0 --set diam=0.55 --set dt=0.01 --set tuk=15.0 --set t_out_start=0.0 --set etime=60.0 `
+  --set "hydrograph=0:0.2,20:1.6,40:0.6,60:0.2" --json
+iric-cli.exe run Nays2DH work\flood\Case1.cgn --json
+foreach ($s in 1..5) { iric-cli.exe result work\flood\Case1.cgn --step $s --json }</code></pre>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -779,10 +1057,26 @@ iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --python C:\path\to\python
           </article>
 
           <article class="card">
-            <div class="note-meta">Note #04 — Benchmark Plan</div>
-            <h3>軽量モデル × SKILL.md 比較実験が示す「ドメイン知識の外部化」</h3>
+            <div class="note-meta">Note #04 — Verified Benchmark Insights</div>
+            <h3>16 Run 実測で実証した「軽量モデルの壁」と SKILL.md による逆転</h3>
             <p>
-              同じ水理タスクを上位モデルと軽量モデル（Claude Code / Codex / Antigravity）に投げ、<code>SKILL.md</code> の有無でエラー率やリトライ回数がどう変わるかを記録します。<code>--solver</code> 必須規約や非破壊コピー原則を数行のスキル定義として言語化することで、軽量モデルでも高精度な逆算パラメータ探索を回せるかを今後公開予定です。
+              <code>gpt-6-luna</code> は基礎コマンド（Lv.1〜3）こそ <code>--help</code> だけで完走したものの、暗黙的な物理コード選択を伴う Lv.4 で総当たり探索に入り <code>600s</code> タイムアウト。<code>SKILL.md</code> に物理フラグと非破壊複製ルールを明文化した後は初回で正確に設定・完走でき、<code>gpt-6.1-terra</code> でもコマンド数を約半分（31→15回）へ圧縮しました。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="note-meta">Note #05 — Next CLI Improvement (v0.1.1 Target)</div>
+            <h3>実測で見つけた <code>IterationValues</code> stdout 混入とパイプライン堅牢化</h3>
+            <p>
+              Lv.4 ベンチマーク中、両モデルがともに PowerShell で <code>result --json | ConvertFrom-Json</code> を実行した際に <code>iriclib.dll</code> 内部の C++ メッセージ（<code>IterationValues not found</code>）が混入して一時パースエラーを起こしました。ベンチマークがツール側の改善点そのものを炙り出した実例であり、次期バージョンで C++ stdout 分離を進めます。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="note-meta">Note #06 — Engineering Takeaways</div>
+            <h3>AI に実務水理を任せて見えた「設計前提の言語化」の重要性</h3>
+            <p>
+              Lv.4 課題で <code>gpt-6-luna</code>・<code>gpt-6.1-terra</code> の両方が「計画高 0.35m が『絶対標高基準』なら越水、『局所河床からの相対高』なら Scenario C でも余裕 0.032m（ただし 15 秒出力間隔間のピーク見落とし注意）」と工学的仮定の曖昧さまで指摘しました。基準面の明確化が AI 自律解析の次の鍵になります。
             </p>
           </article>
         </div>

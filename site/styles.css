@@ -305,22 +305,24 @@ pre code {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 12px 12px;
 }
 
 .kpi-value {
   display: block;
   font-family: var(--font-mono);
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .kpi-label {
   display: block;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 /* ターミナルプレビューカード */
@@ -571,6 +573,74 @@ tr:last-child td {
   border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
+.status-fail {
+  background: rgba(251, 113, 133, 0.14);
+  color: var(--accent-rose);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+}
+
+/* ==========================================================================
+   Lv.4 シナリオ比較・検証キャプチャギャラリー
+   ========================================================================== */
+.delta-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--accent-emerald);
+}
+
+.capture-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.capture-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.capture-card img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-code);
+}
+
+.capture-caption {
+  padding: 14px 16px;
+}
+
+.capture-caption strong {
+  display: block;
+  font-size: 0.94rem;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+
+.capture-caption span {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.trace-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
 /* ==========================================================================
    コードブロック & コピーボタン
    ========================================================================== */
@@ -620,6 +690,20 @@ tr:last-child td {
 
 .code-box pre {
   padding: 14px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 実務比較テーブルおよびグリッド内カードのはみ出し防止 */
+.card {
+  min-width: 0;
+}
+
+#lv4-study th,
+#lv4-study td {
+  padding: 9px 10px;
+  font-size: 0.82rem;
+  white-space: normal;
 }
 
 /* ==========================================================================
@@ -767,8 +851,8 @@ tr:last-child td {
 }
 
 .arch-node {
-  flex: 1 1 180px;
-  padding: 12px 14px;
+  flex: 1 1 130px;
+  padding: 11px 12px;
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
@@ -821,7 +905,9 @@ tr:last-child td {
   .hero-grid,
   .docs-layout,
   .grid-2,
-  .grid-3 {
+  .grid-3,
+  .capture-gallery,
+  .trace-compare {
     grid-template-columns: 1fr;
   }
 
