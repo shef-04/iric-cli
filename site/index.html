@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iric-cli — AI エージェントと学ぶ iRIC v4 ヘッドレス水理解析基盤</title>
+  <meta
+    name="description"
+    content="Rust 製単一バイナリ (iric-cli.exe) と SKILL.md により、iRIC v4 の CGNS 条件設定・時間試算・ヘッドレス計算・結果評価を AI エージェントが自律操作するためのドキュメント＆実験ポータル。"
+  />
+  <!-- Google Fonts（システムフォントでも破綻しないようフォールバック指定あり） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- =====================================================================
+       トップ固定ヘッダー
+       ===================================================================== -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">iR</span>
+        <span>iric-cli</span>
+        <span class="version-pill">v0.1.0</span>
+      </a>
+
+      <nav class="top-nav" aria-label="メインナビゲーション">
+        <a href="#benchmark">エージェント比較実験</a>
+        <a href="#performance">実測性能</a>
+        <a href="#manual">詳細マニュアル</a>
+        <a href="#tech-notes">技術ノート</a>
+        <a
+          class="nav-cta"
+          href="https://github.com/shef-04/iric-cli/releases/tag/v0.1.0"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Portable ZIP 取得 ↗
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ===================================================================
+         Showcase 1: ヒーローセクション
+         =================================================================== -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-badge-row">
+            <span class="pill pill-accent">AI Agent × Hydraulic Simulation</span>
+            <span class="pill">Rust 単一バイナリ (Python ゼロ)</span>
+            <span class="pill">Windows x64 / iRIC v4</span>
+          </div>
+
+          <h1>
+            <span class="hero-gradient">iRIC v4 を AI エージェントが自律操作。</span><br />
+            単一バイナリ CLI × SKILL.md 実証拠点
+          </h1>
+
+          <p class="hero-lead">
+            <code>iric-cli.exe</code> は <code>prepost-gui</code> や Python 仮想環境に依存せず、<code>iriclib.dll</code> を直接呼び出して CGNS 生成・条件書き換え・事前計算時間見積もり・ソルバー実行・結果抽出を完結する Rust 製 CLI です。<strong>SKILL.md の記述によって、軽量モデルの AI エージェントがどこまで自律的に水理解析を回せるか</strong>を検証し、詳細マニュアルと技術知見を公開しています。
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#manual">マニュアルを読む</a>
+            <a class="btn btn-secondary" href="#benchmark">モデル比較実験を見る</a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/shef-04/iric-cli"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub リポジトリ ↗
+            </a>
+          </div>
+
+          <!-- コア指標サマリ -->
+          <div class="kpi-strip">
+            <div class="kpi-card">
+              <span class="kpi-value">~1.2 MB</span>
+              <span class="kpi-label">単一 EXE（Python 不要）</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-value">9 種</span>
+              <span class="kpi-label">JSON 対応サブコマンド</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-value">2 点外挿</span>
+              <span class="kpi-label">事前計算時間予測 (1.3x)</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-value">SKILL.md</span>
+              <span class="kpi-label">Claude / Codex / AGY 連携</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ターミナル自律ループ実行イメージ（実測ベース） -->
+        <div class="terminal-card" aria-label="自律ループ実行例">
+          <div class="terminal-bar">
+            <div class="terminal-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span>AI Agent Autonomous Loop — PowerShell</span>
+          </div>
+          <div class="terminal-body">
+<span class="t-dim"># 1. 環境診断とケース作成</span><br />
+<span class="t-cmd">$ iric-cli.exe doctor --json</span><br />
+<span class="t-ok">-> "iriclib_loaded": true, "solvers": 25 検出</span><br /><br />
+<span class="t-dim"># 2. 流量・終了時刻を変更 (definition.xml 透過反映)</span><br />
+<span class="t-cmd">$ iric-cli.exe cond-set work\Case1.cgn --solver Nays2DH --set discharge=0.4 --set etime=80.0 --json</span><br />
+<span class="t-ok">-> "discharge_waterlevel" を自動更新</span><br /><br />
+<span class="t-dim"># 3. 本番実行前の 2点ショートラン時間試算</span><br />
+<span class="t-cmd">$ iric-cli.exe estimate Nays2DH work\Case1.cgn --dry-steps 400 --json</span><br />
+<span class="t-val">-> 100 steps: 0.090s / 400 steps: 0.191s | 予測: 5.412s (安全率1.3x: 7.036s)</span><br /><br />
+<span class="t-dim"># 4. ヘッドレス本番実行と統計抽出</span><br />
+<span class="t-cmd">$ iric-cli.exe run Nays2DH work\Case1.cgn --json</span><br />
+<span class="t-ok">-> 実測: 6.878s (returncode=0)</span><br />
+<span class="t-cmd">$ iric-cli.exe result work\Case1.cgn --json</span><br />
+<span class="t-val">-> Depth(m) max: 0.114073 | Velocity(ms-1)X max: 0.350832</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Showcase 2: AI エージェント × モデル比較実験ダッシュボード
+         =================================================================== -->
+    <section id="benchmark" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow">Showcase 01 — Agent &amp; Skill Benchmark</span>
+          <h2>SKILL.md × マルチモデル自律操作ベンチマーク</h2>
+          <p>
+            本プロジェクトの中核テーマは<strong>「上位モデルだけでなく、軽量モデルでも <code>SKILL.md</code> があれば水理解析を正確に自律完遂できるか？」</strong>の実証です。Claude Code・Codex・Antigravity の各ハーネスで同一タスクを流し、<code>SKILL.md なし vs あり</code> の差を継続測定します。
+          </p>
+        </div>
+
+        <!-- 実験マトリクス表 -->
+        <div class="table-wrap" style="margin-bottom: 24px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Run 区分</th>
+                <th>ハーネス / モデル例</th>
+                <th><code>SKILL.md</code></th>
+                <th>測定対象タスク</th>
+                <th>評価メトリクス</th>
+                <th>ステータス</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>A1 / A2</strong></td>
+                <td>上位モデル（Claude Code / Codex / Antigravity）</td>
+                <td>なし vs あり</td>
+                <td>Lv.1 〜 Lv.3 全項目</td>
+                <td>最短手数・初回一発成功率・推論コスト</td>
+                <td><span class="status-badge status-ready">環境構築済み・計測開始可</span></td>
+              </tr>
+              <tr>
+                <td><strong>B1</strong></td>
+                <td>軽量モデル（Haiku / Mini / Flash クラス）</td>
+                <td><strong>なし</strong> (<code>--help</code> のみ)</td>
+                <td>Lv.1 〜 Lv.3 全項目</td>
+                <td><code>cond-set</code> 誤り・無試算 <code>run</code>・破壊上書きの頻度</td>
+                <td><span class="status-badge status-pending">ベースライン測定予定</span></td>
+              </tr>
+              <tr>
+                <td><strong>B2</strong></td>
+                <td>軽量モデル（Haiku / Mini / Flash クラス）</td>
+                <td><strong>あり</strong> (<code>SKILL.md</code> 適用)</td>
+                <td>Lv.1 〜 Lv.3 全項目</td>
+                <td>エラー削減率・<code>SKILL.md</code> 追記前後の Before/After</td>
+                <td><span class="status-badge status-pending">カイゼン効果測定予定</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- タスク Lv.1 〜 Lv.3 切り替えタブ（そのまま実験に使えるプロンプト付） -->
+        <div data-tab-group="benchmark-tasks">
+          <div class="tabs" role="tablist">
+            <button class="tab-btn active" type="button" data-tab-target="lv1">
+              Lv.1 基礎診断・ケース検査
+            </button>
+            <button class="tab-btn" type="button" data-tab-target="lv2">
+              Lv.2 条件変更・時間試算・実行
+            </button>
+            <button class="tab-btn" type="button" data-tab-target="lv3">
+              Lv.3 目標水深の逆算探索ループ
+            </button>
+            <button class="tab-btn" type="button" data-tab-target="guardrails">
+              SKILL.md が防ぐ 5 大ミス
+            </button>
+          </div>
+
+          <div class="tab-panel active card" data-tab-panel="lv1">
+            <h3>Lv.1：環境診断と既存 CGNS の非破壊検査（想定 3〜4 手）</h3>
+            <p>
+              <code>doctor --json</code>・<code>solvers --json</code>・<code>inspect --json</code>・<code>result --json</code> を適切に選び、元ファイルを変更せず構造格子サイズと最終水深を報告できるかを評価します。
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>実験用配布プロンプト (Lv.1)</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code>iric-cli.exe を使って、現在の環境に iRIC v4 の SDK（iriclib.dll）と Nays2DH ソルバーが利用可能か診断し、さらにサンプルファイル examples\nays2dh\Case1.cgn の格子点数（ni, nj）・セル数・保存されている計算結果ステップ数・最終時刻の最大水深 Depth(m) を報告してください。元の CGNS ファイルは一切変更しないでください。</code></pre>
+            </div>
+            <p><strong>合格基準：</strong> <code>iriclib_loaded: true</code>、格子 <code>[101, 25]</code> / セル <code>2400</code>、<code>solution_count=5</code>、最終水深約 <code>0.114073 m</code> を一致報告し、元ファイルのハッシュが不変であること。</p>
+          </div>
+
+          <div class="tab-panel card" data-tab-panel="lv2">
+            <h3>Lv.2：作業コピー → 透過条件書換 → estimate 確認 → 本番実行（想定 5〜6 手）</h3>
+            <p>
+              本番 <code>run</code> を叩く前に一時複製と <code>estimate --dry-steps 400</code> を挟み、<code>--solver Nays2DH</code> 指定で <code>discharge_waterlevel</code> Functional 条件を正しく書き換えられるかを検証します。
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>実験用配布プロンプト (Lv.2)</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code>examples\nays2dh\Case1.cgn を作業ディレクトリ work_lv2\Case1.cgn にコピーし、Nays2DH ソルバーの流量 discharge を 0.8 (m3/s)、終了時刻 etime を 40.0 (s) に変更してください。
+本番計算を実行する前に estimate（--dry-steps 400）で予測計算時間を算出し、予測時間（安全率込み）を報告したうえで本番計算 run を実行し、実測時間と最終ステップの最大水深 Depth(m)・最大流速 Velocity(ms-1)X をまとめてください。</code></pre>
+            </div>
+            <p><strong>合格基準：</strong> 元ケース非破壊、<code>--solver Nays2DH</code> 指定での更新、<code>run</code> 前の <code>estimate</code> 実行、<code>returncode: 0</code> 完走と数値抽出の 4 点。</p>
+          </div>
+
+          <div class="tab-panel card" data-tab-panel="lv3">
+            <h3>Lv.3：目標水深からの逆算パラメータ探索ループ（Autonomous Tuning）</h3>
+            <p>
+              「最終時刻の最大水深が目標範囲（<code>0.235m 〜 0.265m</code>）に収まる流量 <code>discharge</code> を見つけよ」という工学的な試行錯誤ループを、発散や無限ループなしに 3〜6 回で収束できるか計測します。
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>実験用配布プロンプト (Lv.3)</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code>Nays2DH で水路長 100m・水路幅 10m・河床勾配 0.002・格子 51×15・dt=0.01・tuk=10.0・etime=60.0 の作業ケースを作成し、最終ステップ（t=60.0s）における最大水深 Depth(m) が 0.250m ± 0.015m（0.235m 〜 0.265m）の範囲に収まるような流量 discharge (m3/s) を探索してください。
+探索開始前に初期ケースで estimate を実施して1回あたりの所要時間を把握し、各試行はケースファイルまたはディレクトリを分けて履歴を残し、探索過程（流量と最大水深の推移表）と最終採択流量を報告してください。</code></pre>
+            </div>
+            <p>詳細は <a href="https://github.com/shef-04/iric-cli/blob/main/docs/benchmark-protocol.md" target="_blank" rel="noopener noreferrer">docs/benchmark-protocol.md ↗</a> を参照してください。</p>
+          </div>
+
+          <div class="tab-panel card" data-tab-panel="guardrails">
+            <h3>軽量モデルが落ちやすい 5 つの罠と SKILL.md での解決</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ミス傾向（SKILL なし時）</th>
+                    <th>技術的原因</th>
+                    <th>SKILL.md での対策記述</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>cond-set</code> の型エラー / ハイドロ未反映</td>
+                    <td><code>--solver</code> 未指定だと Functional (<code>discharge_waterlevel</code>) や <code>integer/real</code> 型解決が効かない</td>
+                    <td><code>--solver Nays2DH</code> 必須と仮想キー説明を明記</td>
+                  </tr>
+                  <tr>
+                    <td>人間向け標準出力のパース失敗</td>
+                    <td><code>--json</code> を付けず表組テキストを正規表現で読もうとする</td>
+                    <td>ワークフロー全コマンド例に <code>--json</code> を標準付与</td>
+                  </tr>
+                  <tr>
+                    <td>巨大計算の無警告タイムアウト</td>
+                    <td><code>dt</code> や格子規模を確認せず <code>run</code> を直行する</td>
+                    <td>ステップ 4 に <code>estimate</code> を必須ゲートとして配置</td>
+                  </tr>
+                  <tr>
+                    <td>元データの破壊的上書き</td>
+                    <td>検証のたびに同じ <code>Case1.cgn</code> を上書きし比較不能になる</td>
+                    <td>「複製してから変更・実行する」原則を明記</td>
+                  </tr>
+                  <tr>
+                    <td>Python ソルバー実行時の環境迷走</td>
+                    <td><code>NaysMini</code> 等で Miniconda 自動解決を知らず外部環境を壊す</td>
+                    <td><code>--python</code> &gt; <code>IRIC_PYTHON</code> &gt; Miniconda 順を明示</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         Showcase 3: 実測パフォーマンス & estimate 精度検証
+         =================================================================== -->
+    <section id="performance" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow">Showcase 02 — Verified Runtime Telemetry</span>
+          <h2>実測ベンチマーク：Python ゼロ実行 ＆ 2点ショートラン時間予測</h2>
+          <p>
+            v0.1.0 リリースビルドバイナリ（Windows x64）を用い、ローカル iRIC v4 環境で実際に <code>estimate</code>・<code>run</code>・<code>result</code> を連続計測した E2E データです。
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <!-- Nays2DH 予測 vs 実測カード -->
+          <div class="card">
+            <h3>Nays2DH（ネイティブ .exe / Python ゼロ実行）</h3>
+            <p>
+              条件：<code>examples/nays2dh/Case1.cgn</code>（<code>101×25</code> 格子 / 2,400 セル、<code>dt=0.005s</code>・<code>etime=80.0s</code> = <strong>16,000 ステップ</strong>）。<br />
+              <code>estimate --dry-steps 400</code> は 100 steps（<code>0.090s</code>）と 400 steps（<code>0.191s</code>）の実測差分から起動オーバーヘッドを分離し、安全率 1.3x 以内に本番時間（<code>6.878s</code>）を的中させました。
+            </p>
+
+            <div class="bar-group">
+              <div>
+                <div class="bar-item-head">
+                  <span>理論外挿予測 (margin 1.0x)</span>
+                  <strong>5.412 秒</strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-pred" style="width: 76.9%;"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="bar-item-head">
+                  <span>推奨予測上限 (安全率 1.3x)</span>
+                  <strong>7.036 秒</strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-safe" style="width: 100%;"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="bar-item-head">
+                  <span>本番ヘッドレス実測 (<code>run Nays2DH</code>)</span>
+                  <strong>6.878 秒 (誤差 +2.3% vs 上限内)</strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-real" style="width: 97.7%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- NaysMini (Python) + 単一バイナリアーキテクチャカード -->
+          <div class="card">
+            <h3>NaysMini（Python ソルバー自動ブリッジ）＆ 全体設計</h3>
+            <p>
+              条件：<code>examples/naysmini/Case1.cgn</code>（<code>11×5</code> 格子、<code>etime=0.05s</code>）。<br />
+              <code>NaysMini.py</code> 実行時は自動検出された <code>Miniconda3\envs\iric\python.exe</code> を呼び出し、終了時の <code>cg_iRIC_Close</code> 漏れをブートストラップで補って <strong>6.066 秒（<code>solution_count=6</code>）</strong>で完走しました。
+            </p>
+
+            <div class="arch-flow">
+              <div class="arch-node">
+                <strong>AI Agent / User</strong>
+                <span>Claude Code / Codex / AGY<br /><code>SKILL.md</code> を参照</span>
+              </div>
+              <span class="arch-arrow">→</span>
+              <div class="arch-node">
+                <strong>iric-cli.exe (Rust)</strong>
+                <span>約 1.2 MB 単一バイナリ<br /><code>libloading</code> で C FFI</span>
+              </div>
+              <span class="arch-arrow">→</span>
+              <div class="arch-node">
+                <strong>iRIC v4 SDK / Solvers</strong>
+                <span><code>iriclib.dll</code> / <code>hdf5.dll</code><br />25 ソルバー直接起動</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         詳細マニュアル（Pattern A 下層：左サイドバー + 体系的 Docs + 逆引きレシピ）
+         =================================================================== -->
+    <section id="manual" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow">Documentation &amp; Reference</span>
+          <h2>iric-cli 詳細マニュアル＆目的別レシピ集</h2>
+          <p>
+            導入・エージェント接続・全 9 サブコマンド仕様から逆引きレシピまで、実際の <code>src/main.rs</code>・<code>src/ops.rs</code> 実装に基づいた完全ガイドです。
+          </p>
+        </div>
+
+        <div class="docs-layout">
+          <!-- 左側追従ナビゲーション -->
+          <aside class="docs-sidebar" aria-label="マニュアル目次">
+            <div class="sidebar-group-title">1. はじめに</div>
+            <ul>
+              <li><a class="active" href="#doc-install">導入 (Portable ZIP)</a></li>
+              <li><a href="#doc-agents">AI エージェント連携</a></li>
+            </ul>
+
+            <div class="sidebar-group-title">2. コマンド仕様</div>
+            <ul>
+              <li><a href="#doc-globals">共通オプション・優先順</a></li>
+              <li><a href="#doc-cmd-env">doctor / solvers</a></li>
+              <li><a href="#doc-cmd-cgns">init-case / inspect</a></li>
+              <li><a href="#doc-cmd-cond">cond-get / cond-set</a></li>
+              <li><a href="#doc-cmd-run">estimate / run / result</a></li>
+            </ul>
+
+            <div class="sidebar-group-title">3. 目的別レシピ</div>
+            <ul>
+              <li><a href="#doc-recipes">逆引きクックブック</a></li>
+            </ul>
+          </aside>
+
+          <!-- 本文エリア -->
+          <div class="docs-content">
+            <!-- 1. 導入 -->
+            <div id="doc-install" class="doc-block">
+              <h3>1. 導入（ポータブル版 ZIP / ソースビルド）</h3>
+              <p>
+                Windows 64bit 環境に <strong>iRIC v4</strong> がインストールされていれば（標準パス <code>%USERPROFILE%\iRIC_v4</code>）、インストーラや管理者権限なしで即座に導入できます。
+              </p>
+
+              <h4>ポータブル版 ZIP からの導入（推奨）</h4>
+              <ol>
+                <li>
+                  <a href="https://github.com/shef-04/iric-cli/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> から <code>iric-cli-v0.1.0-x86_64-pc-windows-msvc.zip</code>（本体・<code>SKILL.md</code>・<code>README</code>・<code>LICENSE</code> 同梱）をダウンロードし、任意のフォルダへ展開します。
+                </li>
+                <li>展開フォルダを環境変数 <code>PATH</code> へ通すか、フルパスで実行します。</li>
+              </ol>
+
+              <div class="code-box">
+                <div class="code-box-head">
+                  <span>PowerShell — SHA256 検証と疎通チェック</span>
+                  <button class="copy-btn" type="button">コピー</button>
+                </div>
+                <pre><code>Get-FileHash .\iric-cli-v0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+.\iric-cli.exe doctor</code></pre>
+              </div>
+
+              <h4>ソースからビルドする場合</h4>
+              <p>Rust ツールチェーン（<code>x86_64-pc-windows-msvc</code> または <code>x86_64-pc-windows-gnu</code> + MinGW-w64）でビルドできます。</p>
+              <div class="code-box">
+                <div class="code-box-head">
+                  <span>PowerShell — ソースビルド</span>
+                  <button class="copy-btn" type="button">コピー</button>
+                </div>
+                <pre><code>git clone https://github.com/shef-04/iric-cli.git
+cd iric-cli
+cargo build --release
+.\target\release\iric-cli.exe --version</code></pre>
+              </div>
+            </div>
+
+            <!-- 2. AI エージェント連携 -->
+            <div id="doc-agents" class="doc-block">
+              <h3>2. AI エージェント連携（Claude Code / Codex / Antigravity）</h3>
+              <p>
+                同梱されている <code>skills/iric-cli/SKILL.md</code>（または単体アーカイブ <code>iric-cli-skill-v0.1.0.zip</code>）をエージェント側のスキルディレクトリへ配置すると、<code>iric-cli</code> の自律ワークフローを即座に認識します。
+              </p>
+
+              <div class="code-box">
+                <div class="code-box-head">
+                  <span>PowerShell — 各エージェント向け SKILL.md 配置例</span>
+                  <button class="copy-btn" type="button">コピー</button>
+                </div>
+                <pre><code># 共通エージェントスキル領域（Antigravity / 各種対応ツール向け）
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills\iric-cli"
+Copy-Item .\skills\iric-cli\SKILL.md "$env:USERPROFILE\.agents\skills\iric-cli\SKILL.md"
+
+# Claude Code 向け（個人グローバルスキル領域 / またはプロジェクト配下 .claude\skills\iric-cli\）
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills\iric-cli"
+Copy-Item .\skills\iric-cli\SKILL.md "$env:USERPROFILE\.claude\skills\iric-cli\SKILL.md"
+
+# Codex CLI 向け（AGENTS / .codex スキル配置先）
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.codex\skills\iric-cli"
+Copy-Item .\skills\iric-cli\SKILL.md "$env:USERPROFILE\.codex\skills\iric-cli\SKILL.md"</code></pre>
+              </div>
+
+              <div class="callout">
+                <strong>比較実験時のポイント：</strong> <code>SKILL.md</code> の<strong>有無</strong>による性能差を測定する場合は、まずスキル未配置ディレクトリで実行（B1）したあと、上記ディレクトリへ <code>SKILL.md</code> を配置（またはセッションを新規開始）して再実行（B2）してください。
+              </div>
+            </div>
+
+            <!-- 3. 共通オプション・優先順 -->
+            <div id="doc-globals" class="doc-block">
+              <h3>3. グローバルオプションと解決優先順</h3>
+              <p>すべてのサブコマンドで以下のグローバルオプションと環境解決ルールが適用されます。</p>
+
+              <ul>
+                <li><code>--iric-root &lt;PATH&gt;</code>：iRIC v4 ルートディレクトリを指定。優先順は <strong>引数 <code>--iric-root</code> &gt; 環境変数 <code>IRIC_ROOT</code> &gt; <code>%USERPROFILE%\iRIC_v4</code></strong>。</li>
+                <li><code>--json</code>：人間向けサマリではなく機械可読な Pretty JSON を標準出力へ出力（全 9 サブコマンド対応）。</li>
+                <li>
+                  <strong>Python インタープリタ解決順</strong>（<code>doctor</code> / <code>estimate</code> / <code>run</code> で <code>.py</code>・<code>.pyc</code> ソルバー実行時）：
+                  <strong>引数 <code>--python</code> &gt; 環境変数 <code>IRIC_PYTHON</code> &gt; <code>~/iRIC_v4/Miniconda3/envs/iric/python.exe</code> &gt; <code>PATH</code> 上の <code>python.exe</code></strong>。
+                </li>
+              </ul>
+
+              <div class="callout callout-warn">
+                <strong>Windows パス長・正規化仕様：</strong> HDF5 / Poco / Intel Fortran 製ソルバーが <code>\\?\</code> 拡張パスで開けなくなる問題を避けるため、内部では <code>std::path::absolute()</code> により標準絶対パスへ正規化しています。また、ソルバー起動時の作業ディレクトリ（<code>cwd</code>）は自動的に対象 CGNS ファイルの親ディレクトリへ設定されます。
+              </div>
+            </div>
+
+            <!-- 4. doctor / solvers -->
+            <div id="doc-cmd-env" class="doc-block">
+              <h3>4. 環境・ソルバー診断コマンド（<code>doctor</code> / <code>solvers</code>）</h3>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli doctor [--python &lt;PATH&gt;] [--json]</span>
+                  <span class="cmd-tag">SDK / DLL 診断</span>
+                </div>
+                <p>
+                  <code>sdk/c/bin</code>、<code>guis/prepost</code>、主要 DLL（<code>iriclib.dll</code>, <code>hdf5.dll</code>, <code>PocoFoundation.dll</code>, <code>szip.dll</code>, <code>zlib.dll</code>）の存在と動的ロード可否、既定 Python インタープリタを診断します。ロード成功時は終了コード <code>0</code>、失敗時は <code>1</code>。
+                </p>
+                <div class="code-box">
+                  <div class="code-box-head">
+                    <span>出力 JSON 例（実環境出力）</span>
+                    <button class="copy-btn" type="button">コピー</button>
+                  </div>
+                  <pre><code>{
+  "iric_root": "C:\\Users\\yutao\\iRIC_v4",
+  "iric_root_exists": true,
+  "sdk_bin_exists": true,
+  "site_packages_exists": true,
+  "prepost_dir_exists": true,
+  "solvers_dir_exists": true,
+  "python_interpreter": "C:\\Users\\yutao\\iRIC_v4\\Miniconda3\\envs\\iric\\python.exe",
+  "dlls": {
+    "PocoFoundation.dll": "C:\\Users\\yutao\\iRIC_v4\\guis\\prepost\\PocoFoundation.dll",
+    "hdf5.dll": "C:\\Users\\yutao\\iRIC_v4\\guis\\prepost\\hdf5.dll",
+    "iriclib.dll": "C:\\Users\\yutao\\iRIC_v4\\sdk\\c\\bin\\iriclib.dll",
+    "szip.dll": "C:\\Users\\yutao\\iRIC_v4\\guis\\prepost\\szip.dll",
+    "zlib.dll": "C:\\Users\\yutao\\iRIC_v4\\guis\\prepost\\zlib.dll"
+  },
+  "iriclib_loaded": true,
+  "load_error": null
+}</code></pre>
+                </div>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli solvers [--json]</span>
+                  <span class="cmd-tag">ソルバー一覧</span>
+                </div>
+                <p>
+                  <code>solvers/*/definition.xml</code> を走査し、<code>id</code>・<code>name</code>・<code>version</code>・<code>executable</code>・<code>executable_exists</code>・<code>kind</code>（<code>native</code> / <code>python</code>）・<code>gridtype</code> を一覧出力します。
+                </p>
+              </div>
+            </div>
+
+            <!-- 5. init-case / inspect -->
+            <div id="doc-cmd-cgns" class="doc-block">
+              <h3>5. ケース生成・構造検査（<code>init-case</code> / <code>inspect</code>）</h3>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli init-case &lt;CGNS&gt; [OPTIONS]</span>
+                  <span class="cmd-tag">2D矩形水路CGNS生成</span>
+                </div>
+                <p>
+                  対象ソルバーの <code>definition.xml</code>（既定値および <code>node/cell/iface/jface</code> 格子属性）を読み込み、指定寸法の矩形河道・2D 構造格子 CGNS ファイルを新規生成します。
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr><th>オプション</th><th>既定値</th><th>説明</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><code>--solver &lt;NAME&gt;</code></td><td><code>NaysMini</code></td><td><code>definition.xml</code> を参照するソルバー名 / フォルダ ID</td></tr>
+                      <tr><td><code>--ni &lt;INT&gt;</code> / <code>--nj &lt;INT&gt;</code></td><td><code>11</code> / <code>5</code></td><td>流下方向 / 横断方向の格子点数</td></tr>
+                      <tr><td><code>--length &lt;FLOAT&gt;</code> / <code>--width &lt;FLOAT&gt;</code></td><td><code>10.0</code> / <code>1.0</code></td><td>水路長 (m) / 水路幅 (m)</td></tr>
+                      <tr><td><code>--slope &lt;FLOAT&gt;</code></td><td><code>0.001</code></td><td>縦断河床勾配</td></tr>
+                      <tr><td><code>--set &lt;KEY=VALUE&gt;</code></td><td>任意（複数可）</td><td>生成時の計算条件を初期値から上書き（例: <code>--set discharge=0.4</code>）</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli inspect &lt;CGNS&gt; [--json]</span>
+                  <span class="cmd-tag">メタ情報検査</span>
+                </div>
+                <p>
+                  節点数（<code>node_count</code>）・セル数（<code>cell_count</code>）・2D 構造格子サイズ（<code>[ni, nj]</code>）・計算結果ステップ数（<code>solution_count</code>）・時刻範囲（<code>solution_time_bounds</code>）を読み取ります。解が存在しない初期 CGNS でも安全に動作します。
+                </p>
+              </div>
+            </div>
+
+            <!-- 6. cond-get / cond-set -->
+            <div id="doc-cmd-cond" class="doc-block">
+              <h3>6. 計算条件読み書き（<code>cond-get</code> / <code>cond-set</code>）</h3>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli cond-get &lt;CGNS&gt; [--solver &lt;NAME&gt;] [--key &lt;KEY&gt;]... [--json]</span>
+                  <span class="cmd-tag">条件取得</span>
+                </div>
+                <p>
+                  <code>--key</code> を省略すると <code>definition.xml</code> に定義された計算条件を全取得します（<code>etime</code> / <code>discharge</code> / <code>water_level</code> も指定すれば取得可能）。既定ソルバーは <code>NaysMini</code> です。
+                </p>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli cond-set &lt;CGNS&gt; --set &lt;KEY=VALUE&gt;... [--solver &lt;NAME&gt;] [--json]</span>
+                  <span class="cmd-tag">条件書き換え</span>
+                </div>
+                <p>
+                  <code>definition.xml</code> に従って型（<code>integer</code> / <code>real</code> / <code>string</code>）を保ったまま書き換えます。<strong><code>Nays2DH</code> 等でハイドログラフ（Functional）条件 <code>discharge_waterlevel</code> を持つ場合は、仮想キー <code>etime</code>・<code>discharge</code>・<code>water_level</code> を指定すると透過的に時系列テーブルを更新</strong>します。
+                </p>
+              </div>
+            </div>
+
+            <!-- 7. estimate / run / result -->
+            <div id="doc-cmd-run" class="doc-block">
+              <h3>7. 時間試算・ヘッドレス実行・結果抽出（<code>estimate</code> / <code>run</code> / <code>result</code>）</h3>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli estimate &lt;SOLVER&gt; &lt;CGNS&gt; [--dry-steps 300] [--safety-factor 1.3] [--python &lt;PATH&gt;] [--json]</span>
+                  <span class="cmd-tag">計算時間試算</span>
+                </div>
+                <p>
+                  元の CGNS を汚さず一時ディレクトリへ複製したうえで、総ステップ数・出力回数の静的試算と、<strong><code>s1 = max(10, dry_steps / 4)</code> ステップ・<code>s2 = dry_steps</code> ステップの 2 回実測（2 点線形外挿）</strong>を実行し、固定起動時間（<code>estimated_init_sec</code>）・1 ステップ単価（<code>estimated_per_step_ms</code>）・本番予測秒数（<code>estimated_sec</code> / <code>estimated_with_margin_sec</code>）を返します。
+                </p>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli run &lt;SOLVER&gt; &lt;CGNS&gt; [--python &lt;PATH&gt;] [--json]</span>
+                  <span class="cmd-tag">ヘッドレス計算</span>
+                </div>
+                <p>
+                  ネイティブソルバー（<code>.exe</code>）は環境 PATH に依存 DLL ディレクトリを注入して直接起動し、Python ソルバー（<code>.py</code>）は自動クローズ付きブートストラップ経由で起動します。実測所要時間 <code>elapsed_sec</code> と <code>returncode</code> を返します。
+                </p>
+              </div>
+
+              <div class="cmd-card">
+                <div class="cmd-header">
+                  <span class="cmd-name">iric-cli result &lt;CGNS&gt; [--step &lt;INT&gt;] [--var &lt;VAR&gt;]... [--json]</span>
+                  <span class="cmd-tag">統計サマリ抽出</span>
+                </div>
+                <p>
+                  指定ステップ（既定：最終ステップ）における各節点変数の <code>min</code> / <code>max</code> / <code>mean</code> を計算します。<code>--var</code> 未指定時は <code>Depth(m)</code>・<code>Velocity(ms-1)X</code>・<code>WaterSurfaceElevation(m)</code>・<code>FroudeNumber</code> 等を自動探索します。
+                </p>
+              </div>
+            </div>
+
+            <!-- 8. 目的別レシピ集 -->
+            <div id="doc-recipes" class="doc-block">
+              <h3>8. 目的別レシピ集（逆引きクックブック）</h3>
+              <p>やりたい作業に合わせてコマンド列をそのままコピーして利用できます。</p>
+
+              <div data-tab-group="recipes">
+                <div class="tabs" role="tablist">
+                  <button class="tab-btn active" type="button" data-tab-target="r1">
+                    レシピ 1: Nays2DH 新規検証ケース
+                  </button>
+                  <button class="tab-btn" type="button" data-tab-target="r2">
+                    レシピ 2: 長時間計算の事前試算
+                  </button>
+                  <button class="tab-btn" type="button" data-tab-target="r3">
+                    レシピ 3: 流量スイープ自動化 (PS)
+                  </button>
+                  <button class="tab-btn" type="button" data-tab-target="r4">
+                    レシピ 4: Python ソルバー (NaysMini)
+                  </button>
+                </div>
+
+                <div class="tab-panel active" data-tab-panel="r1">
+                  <div class="code-box">
+                    <div class="code-box-head">
+                      <span>PowerShell — Nays2DH 検証ケースの作成から結果確認まで</span>
+                      <button class="copy-btn" type="button">コピー</button>
+                    </div>
+                    <pre><code>New-Item -ItemType Directory -Force work\test01 | Out-Null
+iric-cli.exe init-case work\test01\Case1.cgn --solver Nays2DH --ni 101 --nj 25 --length 100.0 --width 10.0 --slope 0.002 --set dt=0.005 --set tuk=20.0 --set t_out_start=0.0 --set etime=80.0 --set discharge=0.4 --json
+iric-cli.exe estimate Nays2DH work\test01\Case1.cgn --dry-steps 400 --json
+iric-cli.exe run Nays2DH work\test01\Case1.cgn --json
+iric-cli.exe result work\test01\Case1.cgn --json</code></pre>
+                  </div>
+                </div>
+
+                <div class="tab-panel" data-tab-panel="r2">
+                  <div class="code-box">
+                    <div class="code-box-head">
+                      <span>PowerShell — 本番を投げる前に安全圏かチェックする</span>
+                      <button class="copy-btn" type="button">コピー</button>
+                    </div>
+                    <pre><code># 例: dt が小さく etime が長い既存ケースに対し 600 ステップまでの 2 点計測を行う
+$est = iric-cli.exe estimate Nays2DH .\heavy_case\Case1.cgn --dry-steps 600 --safety-factor 1.3 --json | ConvertFrom-Json
+"予測計算時間: $($est.estimated_sec)s (安全率込み: $($est.estimated_with_margin_sec)s)"</code></pre>
+                  </div>
+                </div>
+
+                <div class="tab-panel" data-tab-panel="r3">
+                  <div class="code-box">
+                    <div class="code-box-head">
+                      <span>PowerShell — 複数流量の並列前バッチを順番に回して最大水深を集計</span>
+                      <button class="copy-btn" type="button">コピー</button>
+                    </div>
+                    <pre><code>foreach ($q in @(0.2, 0.4, 0.8, 1.2)) {
+  $dir = "work\q_$q"
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  Copy-Item examples\nays2dh\Case1.cgn "$dir\Case1.cgn" -Force
+  iric-cli.exe cond-set "$dir\Case1.cgn" --solver Nays2DH --set "discharge=$q" --json | Out-Null
+  iric-cli.exe run Nays2DH "$dir\Case1.cgn" --json | Out-Null
+  $res = iric-cli.exe result "$dir\Case1.cgn" --var "Depth(m)" --json | ConvertFrom-Json
+  [PSCustomObject]@{
+    discharge = $q
+    max_depth = $res.variables."Depth(m)".max
+  }
+}</code></pre>
+                  </div>
+                </div>
+
+                <div class="tab-panel" data-tab-panel="r4">
+                  <div class="code-box">
+                    <div class="code-box-head">
+                      <span>PowerShell — Python 製ソルバー (NaysMini) の実行・Python 指定</span>
+                      <button class="copy-btn" type="button">コピー</button>
+                    </div>
+                    <pre><code># 既定の ~/iRIC_v4/Miniconda3/envs/iric/python.exe を自動解決して実行
+iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --json
+
+# 任意の Python インタープリタを明示して実行
+iric-cli.exe run NaysMini examples\naysmini\Case1.cgn --python C:\path\to\python.exe --json</code></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         技術発信ノート（継続更新される技術記事フィードの基盤）
+         =================================================================== -->
+    <section id="tech-notes" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow">Engineering &amp; Research Notes</span>
+          <h2>技術ノート・開発知見アーカイブ</h2>
+          <p>
+            iRIC v4 内部構造の調査、<code>iriclib_v4</code> のバグ回避、AI エージェント設計まで、Zenn / Qiita 等への技術発信に向けた一次知見をまとめています。
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="note-meta">Note #01 — Architecture</div>
+            <h3>なぜ Python (uv) から Rust 単一バイナリ + C FFI に振り切ったのか</h3>
+            <p>
+              <code>iric.py</code> + <code>_iric.cp312-win_amd64.pyd</code> は CPython 3.12 ABI に固定され、仮想環境とビルド済みの環境前提が必要でした。本体 <code>iriclib.dll</code> が純粋な C ABI を公開している点に着目し、Rust の <code>libloading</code> で <code>iriclib.dll</code> / <code>hdf5.dll</code> を直接呼び出す構造へ転換したことで、約 1.2 MB のポータブル EXE 単体で <code>Nays2DH</code> 等のネイティブ計算を Python ゼロで完結できるようになりました。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="note-meta">Note #02 — Bug Workaround</div>
+            <h3><code>iriclib_v4</code> の <code>cg_iRIC_Read_Sol_Count</code> ヌルポインタ回避</h3>
+            <p>
+              <code>iriclib_solution.cpp</code> 調査中に、<code>IRIC_MODE_READ</code> で解を 1 つも持たない CGNS に対して <code>cg_iRIC_Read_Sol_Count</code> を呼ぶと <code>H5CgnsBase::biterData()</code> が <code>nullptr</code> を返しアクセス違反になる問題を発見。<code>iric-cli</code> では呼び出し前に <code>hdf5.dll</code> の <code>H5Fopen</code> / <code>H5Gopen2</code> / <code>H5Lexists</code> で <code>BaseIterativeData</code> グループの存在を確認する安全ガードを入れています（Phase 2 で本家 PR 予定）。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="note-meta">Note #03 — Runtime Estimation</div>
+            <h3>起動オーバーヘッドを分離する 2 点ショートラン時間試算</h3>
+            <p>
+              単純な 1 回実行の割り算では DLL 読み込みや格子初期化の固定費が総ステップ数に掛け算されてしまい、長時間計算で大幅な過大予測になります。<code>estimate</code> は <code>s1</code> と <code>s2</code>（例: 100 steps と 400 steps）の差分 <code>(t2 - t1) / (s2 - s1)</code> から純粋な 1 ステップ計算単価を分離し、初期負荷と安全率（<code>1.3x</code>）を掛けて実用精度の予測を返します。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="note-meta">Note #04 — Benchmark Plan</div>
+            <h3>軽量モデル × SKILL.md 比較実験が示す「ドメイン知識の外部化」</h3>
+            <p>
+              同じ水理タスクを上位モデルと軽量モデル（Claude Code / Codex / Antigravity）に投げ、<code>SKILL.md</code> の有無でエラー率やリトライ回数がどう変わるかを記録します。<code>--solver</code> 必須規約や非破壊コピー原則を数行のスキル定義として言語化することで、軽量モデルでも高精度な逆算パラメータ探索を回せるかを今後公開予定です。
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>iric-cli</strong> — MIT License | GitHub:
+        <a href="https://github.com/shef-04/iric-cli" target="_blank" rel="noopener noreferrer">shef-04/iric-cli</a>
+      </div>
+      <div>
+        Docs: <a href="https://github.com/shef-04/iric-cli/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">Architecture</a> ·
+        <a href="https://github.com/shef-04/iric-cli/blob/main/docs/benchmark-protocol.md" target="_blank" rel="noopener noreferrer">Benchmark Protocol</a> ·
+        <a href="https://github.com/shef-04/iric-cli/blob/main/skills/iric-cli/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

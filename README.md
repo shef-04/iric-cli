@@ -1,6 +1,8 @@
 # iric-cli
 
-**iRIC v4** を単一バイナリ（**Rust 製 `iric-cli.exe`**）からヘッドレス操作・CGNS 読み書き・計算時間試算するための CLI ツールです。
+**iRIC v4** を単一バイナリ（**Rust 製 `iric-cli.exe`**）からヘッドレス操作・CGNS 読み書き・計算時間試算するための CLI ツール、および AI エージェント自律連携用スキル基盤（`SKILL.md`）です。
+
+🌐 **ドキュメント & モデル比較ショーケース (GitHub Pages)**: https://shef-04.github.io/iric-cli/
 
 GUI（`prepost-gui`）や Python / `uv` 環境に依存せず、`iriclib.dll` を直接呼び出すことで、ネイティブソルバー（`Nays2DH` 等）の計算条件操作・実行・結果抽出までを **Python ゼロ** で完結できます。Python 製ソルバー（`NaysMini` 等）を実行する場合のみ、システムに導入済みの Python インタープリタ（iRIC 同梱 Miniconda 等）を指定・自動検出して起動します。
 
@@ -97,8 +99,14 @@ iric-cli/
 ├── Cargo.lock
 ├── README.md
 ├── docs/
-│   ├── architecture.md      # iRIC v4 内部調査結果と Rust FFI 設計
-│   └── roadmap.md           # ロードマップ・OSS コントリビューション計画
+│   ├── architecture.md       # iRIC v4 内部調査結果と Rust FFI 設計
+│   ├── benchmark-protocol.md # AI エージェント・モデル比較実験プロトコル (Lv.1-3)
+│   └── roadmap.md            # ロードマップ・OSS コントリビューション計画
+├── site/                     # GitHub Pages (Showcase + 詳細マニュアル)
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js
+│   └── .nojekyll
 ├── examples/
 │   ├── nays2dh/
 │   │   └── Case1.cgn        # Nays2DH 検証用サンプル CGNS（計算結果含む）
@@ -118,6 +126,8 @@ iric-cli/
 
 ## ドキュメント
 
+* [Web サイト・詳細マニュアル (GitHub Pages)](https://shef-04.github.io/iric-cli/)
+* [AI エージェント比較実験プロトコル (benchmark-protocol.md)](docs/benchmark-protocol.md)
 * [アーキテクチャ・iRIC v4 調査メモ](docs/architecture.md)
 * [ロードマップ・OSS コントリビューション計画](docs/roadmap.md)
 * [AI エージェント用スキル定義 (SKILL.md)](skills/iric-cli/SKILL.md)

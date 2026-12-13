@@ -1,0 +1,43 @@
+# site/ 配下の静的ドキュメント＆ショーケースを GitHub Pages へ自動デプロイするワークフロー
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - "main"
+  workflow_dispatch:
+
+# GitHub Pages デプロイ用 OIDC トークンと Pages 書き込み権限
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同時実行による競合デプロイを防止し、最新のデプロイを優先する
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v4
+
+      - name: GitHub Pages を設定
+        uses: actions/configure-pages@v5
+
+      - name: site/ ディレクトリを Pages アーティファクトとしてアップロード
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "site"
+
+      - name: GitHub Pages へデプロイ
+        id: deployment
+        uses: actions/deploy-pages@v4
