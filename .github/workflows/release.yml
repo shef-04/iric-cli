@@ -95,11 +95,59 @@ jobs:
             [System.Text.UTF8Encoding]::new($false)
           )
 
+      - name: CHANGELOG.md から該当バージョンのリリースノートを抽出
+        shell: pwsh
+        run: |
+          $tag = $env:RELEASE_TAG
+          $ver = $tag.TrimStart('v')
+          $notesPath = "dist\release-notes.md"
+          $extracted = ""
+
+          if (Test-Path "CHANGELOG.md") {
+            $lines = Get-Content -Path "CHANGELOG.md" -Encoding UTF8
+            $headerPattern = '^## \[?' + [regex]::Escape($ver) + '\]?(?:\s|$|-)'
+            $capturing = $false
+            $buf = [System.Collections.Generic.List[string]]::new()
+
+            foreach ($line in $lines) {
+              if (-not $capturing) {
+                if ($line -match $headerPattern) {
+                  $capturing = $true
+                }
+                continue
+              }
+              # 次のバージョン見出し (## ...)、または末尾の比較リンク定義に達したら終了
+              if ($line -match '^##\s' -or $line -match '^\[[^\]]+\]:\s+https?://') {
+                break
+              }
+              $buf.Add($line)
+            }
+
+            $extracted = ($buf -join "`n").Trim()
+          }
+
+          if (-not [string]::IsNullOrWhiteSpace($extracted)) {
+            [System.IO.File]::WriteAllText(
+              (Join-Path (Resolve-Path "dist").Path "release-notes.md"),
+              $extracted + "`n",
+              [System.Text.UTF8Encoding]::new($false)
+            )
+            Write-Output "HAS_CHANGELOG_NOTES=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Output "CHANGELOG.md から v$ver のセクションを抽出しました。"
+          } else {
+            Write-Output "HAS_CHANGELOG_NOTES=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Output "CHANGELOG.md に $ver セクションが見つからないため自動生成ノートにフォールバックします。"
+          }
+
       - name: GitHub Release を公開
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = $env:RELEASE_TAG
-          $assets = Get-ChildItem -Path "dist" -File | Sort-Object Name | ForEach-Object { $_.FullName }
-          gh release create $tag $assets --title "iric-cli $tag" --generate-notes
+          $assets = Get-ChildItem -Path "dist" -File | Where-Object { $_.Name -ne "release-notes.md" } | Sort-Object Name | ForEach-Object { $_.FullName }
+          if ($env:HAS_CHANGELOG_NOTES -eq "true" -and (Test-Path "dist\release-notes.md")) {
+            gh release create $tag $assets --title "iric-cli $tag" --notes-file "dist\release-notes.md"
+          } else {
+            gh release create $tag $assets --title "iric-cli $tag" --generate-notes
+          }

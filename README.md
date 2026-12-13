@@ -99,6 +99,7 @@ iric-cli/
 │       └── release.yml      # v* タグプッシュ時のポータブル版自動リリース
 ├── Cargo.toml               # Rust クレート定義 & リリース最適化設定
 ├── Cargo.lock
+├── CHANGELOG.md             # バージョン別変更履歴（リリースノート自動連携）
 ├── README.md
 ├── docs/
 │   ├── architecture.md       # iRIC v4 内部調査結果と Rust FFI 設計
@@ -130,6 +131,7 @@ iric-cli/
 ## ドキュメント
 
 * [Web サイト・詳細マニュアル (GitHub Pages)](https://shef-04.github.io/iric-cli/)
+* [変更履歴 (CHANGELOG.md)](CHANGELOG.md)
 * [AI エージェント比較実験プロトコル (benchmark-protocol.md)](docs/benchmark-protocol.md)
 * [アーキテクチャ・iRIC v4 調査メモ](docs/architecture.md)
 * [ロードマップ・OSS コントリビューション計画](docs/roadmap.md)
