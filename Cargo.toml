@@ -1,6 +1,6 @@
 [package]
 name = "iric-cli"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "iRIC v4 を単一バイナリからヘッドレス実行・CGNS 操作・計算時間試算するための CLI ツール"
 license = "MIT"

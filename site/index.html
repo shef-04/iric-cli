@@ -26,7 +26,7 @@
       <a class="brand" href="#top">
         <span class="brand-mark">iR</span>
         <span>iric-cli</span>
-        <span class="version-pill">v0.1.0</span>
+        <span class="version-pill">v0.1.1</span>
       </a>
 
       <nav class="top-nav" aria-label="メインナビゲーション">
@@ -38,7 +38,7 @@
         <a href="#tech-notes">技術ノート</a>
         <a
           class="nav-cta"
-          href="https://github.com/shef-04/iric-cli/releases/tag/v0.1.0"
+          href="https://github.com/shef-04/iric-cli/releases/tag/v0.1.1"
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -236,7 +236,7 @@
           </table>
         </div>
         <p style="font-size: 0.82rem; color: var(--text-muted); margin: -12px 0 24px;">
-          *注: <code>terra_sk_lv2</code> のエラー 3 回は「過去結果の混入回避」のため <code>h5py</code>/<code>h5dump</code> 除去を試みた際の探索コマンドです。**注: Lv.4 のエラーは両モデルとも <code>iric-cli result --json</code> 先頭に C++ 側が吐く <code>IterationValues not found</code> 文字列によって PowerShell の <code>ConvertFrom-Json</code> が失敗した起因であり（コマンド自体は正常終了）、次期 <code>v0.1.1</code> で修正対象に特定されました。
+          *注: <code>terra_sk_lv2</code> のエラー 3 回は「過去結果の混入回避」のため <code>h5py</code>/<code>h5dump</code> 除去を試みた際の探索コマンドです。**注: Lv.4 のエラーは両モデルとも <code>iric-cli result --json</code> 先頭に C++ 側が吐く <code>IterationValues not found</code> 文字列によって PowerShell の <code>ConvertFrom-Json</code> が失敗した起因であり（コマンド自体は正常終了）、次期 <code>v0.1.2</code> で修正対象に特定されました。
         </p>
 
         <!-- タスク Lv.1 〜 Lv.4 切り替えタブ（そのまま実験に使えるプロンプト付） -->
@@ -341,7 +341,7 @@
                   <tr>
                     <th>実測されたボトルネック</th>
                     <th>現象（SKILL なし / 旧実装）</th>
-                    <th>SKILL.md / 次期 v0.1.1 での解決</th>
+                    <th>SKILL.md / 次期 v0.1.2 での解決</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -363,7 +363,7 @@
                   <tr>
                     <td><strong><code>IterationValues</code> による JSON 破綻</strong></td>
                     <td><code>result --json</code> 先頭に C++ 側メッセージが混入し <code>ConvertFrom-Json</code> 失敗</td>
-                    <td>次期 <code>v0.1.1</code> で C++ DLL の stdout 抑制を実装予定</td>
+                    <td>次期 <code>v0.1.2</code> で C++ DLL の stdout 抑制を実装予定</td>
                   </tr>
                   <tr>
                     <td><strong><code>--dry-steps</code> / <code>--step</code> の境界値誤り</strong></td>
@@ -674,7 +674,7 @@ $ iric-cli.exe estimate Nays2DH .\analysis\base\Base_A.cgn --dry-steps 400 --jso
               <h4>ポータブル版 ZIP からの導入（推奨）</h4>
               <ol>
                 <li>
-                  <a href="https://github.com/shef-04/iric-cli/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> から <code>iric-cli-v0.1.0-x86_64-pc-windows-msvc.zip</code>（本体・<code>SKILL.md</code>・<code>README</code>・<code>LICENSE</code> 同梱）をダウンロードし、任意のフォルダへ展開します。
+                  <a href="https://github.com/shef-04/iric-cli/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> から <code>iric-cli-v0.1.1-x86_64-pc-windows-msvc.zip</code>（本体・<code>SKILL.md</code>・<code>README</code>・<code>LICENSE</code> 同梱）をダウンロードし、任意のフォルダへ展開します。
                 </li>
                 <li>展開フォルダを環境変数 <code>PATH</code> へ通すか、フルパスで実行します。</li>
               </ol>
@@ -684,7 +684,7 @@ $ iric-cli.exe estimate Nays2DH .\analysis\base\Base_A.cgn --dry-steps 400 --jso
                   <span>PowerShell — SHA256 検証と疎通チェック</span>
                   <button class="copy-btn" type="button">コピー</button>
                 </div>
-                <pre><code>Get-FileHash .\iric-cli-v0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+                <pre><code>Get-FileHash .\iric-cli-v0.1.1-x86_64-pc-windows-msvc.zip -Algorithm SHA256
 .\iric-cli.exe doctor</code></pre>
               </div>
 
@@ -706,7 +706,7 @@ cargo build --release
             <div id="doc-agents" class="doc-block">
               <h3>2. AI エージェント連携（Claude Code / Codex / Antigravity）</h3>
               <p>
-                同梱されている <code>skills/iric-cli/SKILL.md</code>（または単体アーカイブ <code>iric-cli-skill-v0.1.0.zip</code>）をエージェント側のスキルディレクトリへ配置すると、<code>iric-cli</code> の自律ワークフローを即座に認識します。
+                同梱されている <code>skills/iric-cli/SKILL.md</code>（または単体アーカイブ <code>iric-cli-skill-v0.1.1.zip</code>）をエージェント側のスキルディレクトリへ配置すると、<code>iric-cli</code> の自律ワークフローを即座に認識します。
               </p>
 
               <div class="code-box">
@@ -1065,7 +1065,7 @@ foreach ($s in 1..5) { iric-cli.exe result work\flood\Case1.cgn --step $s --json
           </article>
 
           <article class="card">
-            <div class="note-meta">Note #05 — Next CLI Improvement (v0.1.1 Target)</div>
+            <div class="note-meta">Note #05 — Next CLI Improvement (v0.1.2 Target)</div>
             <h3>実測で見つけた <code>IterationValues</code> stdout 混入とパイプライン堅牢化</h3>
             <p>
               Lv.4 ベンチマーク中、両モデルがともに PowerShell で <code>result --json | ConvertFrom-Json</code> を実行した際に <code>iriclib.dll</code> 内部の C++ メッセージ（<code>IterationValues not found</code>）が混入して一時パースエラーを起こしました。ベンチマークがツール側の改善点そのものを炙り出した実例であり、次期バージョンで C++ stdout 分離を進めます。
